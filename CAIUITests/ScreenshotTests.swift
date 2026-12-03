@@ -114,6 +114,14 @@ final class RequestsScreenshotTests: CAIUITests {
     @MainActor
     private func openRequestsList() {
         let bottomBar = app.descendants(matching: .any)["bottombar.space.requests"].firstMatch
+        // The bar hides while the keyboard is up, and chat focuses its composer at launch:
+        // put the keyboard away first. iPhone has no Hide keyboard key, so drag it down.
+        if !bottomBar.waitForExistence(timeout: 3), app.keyboards.count > 0 {
+            dismissKeyboardIfNeeded()
+            if app.keyboards.count > 0 {
+                app.staticTexts["How can I help you today?"].firstMatch.swipeDown()
+            }
+        }
         if bottomBar.waitForExistence(timeout: 10) {
             bottomBar.tap()
             sleep(1)
