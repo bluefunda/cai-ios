@@ -270,17 +270,6 @@ struct SidebarLayout: Equatable {
         }
         return items
     }
-
-    /// Whether the column beside the rail has a list for the selected feature: chat history,
-    /// the inbox, or request filters. Every other feature goes without it and the detail
-    /// takes the width.
-    static func showsContextColumn(destination: SidebarDestination, inboxShown: Bool) -> Bool {
-        if inboxShown { return true }
-        switch destination {
-        case .assistant(.chats), .assistant(.code), .requests(.requests): return true
-        case .assistant(.files), .assistant(.agents), .requests: return false
-        }
-    }
 }
 
 // MARK: - Typed Destination State

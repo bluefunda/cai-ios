@@ -207,14 +207,6 @@ struct AppShell: View {
             featureRail
             splitView
         }
-        // Features without a list (Projects, Teams, …) give the detail the whole width.
-        .onChange(of: contextColumnShown, initial: true) { _, shown in
-            columnVisibility = shown ? .doubleColumn : .detailOnly
-        }
-    }
-
-    private var contextColumnShown: Bool {
-        SidebarLayout.showsContextColumn(destination: destination, inboxShown: inboxShown)
     }
 
     private var featureRail: some View {

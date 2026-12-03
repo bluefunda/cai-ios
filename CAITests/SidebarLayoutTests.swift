@@ -112,20 +112,6 @@ final class SidebarLayoutTests: XCTestCase {
         XCTAssertFalse(flagOff.railItems.contains(.notifications))
     }
 
-    func test_contextColumn_onlyForFeaturesWithAList() {
-        func shows(_ destination: SidebarDestination, inbox: Bool = false) -> Bool {
-            SidebarLayout.showsContextColumn(destination: destination, inboxShown: inbox)
-        }
-        XCTAssertTrue(shows(.assistant(.chats)), "chat history")
-        XCTAssertTrue(shows(.requests(.requests)), "filters and recents")
-        XCTAssertTrue(shows(.requests(.projects), inbox: true), "the inbox, whatever the detail shows")
-        for destination in [SidebarDestination.assistant(.files), .assistant(.agents), .requests(.messages),
-                            .requests(.projects), .requests(.releases), .requests(.teams), .requests(.git),
-                            .requests(.requestTemplates), .requests(.configurations)] {
-            XCTAssertFalse(shows(destination), "\(destination) has no list: the detail takes the width")
-        }
-    }
-
     func test_railItems_haveShortTitlesIconsAndStableIdentifiers() {
         XCTAssertEqual(RailItem.destination(.assistant(.chats)).title, "Assistant")
         XCTAssertEqual(RailItem.destination(.requests(.requestTemplates)).title, "Templates")

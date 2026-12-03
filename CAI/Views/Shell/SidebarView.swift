@@ -166,21 +166,15 @@ struct SidebarView: View {
         }
     }
 
+    /// The context list follows the space, not the feature, on iPad and Mac, so the column keeps
+    /// its content (and its width) as you move between features on the rail: chat history
+    /// across Assistant, filters and recents across Requests. The iPhone drawer keeps its
+    /// per-destination lists.
     @ViewBuilder
     private var destinationContext: some View {
         switch workspace.currentDestination {
         case .assistant(.chats):
-            SidebarConversationList(
-                allowsSwipeActions: presentation.isDrawer,
-                searchFocus: searchFocus,
-                onStartChat: {
-                    workspace.navigate(to: .assistant(.chats))
-                    chatManager.newConversation()
-                    closeDrawer()
-                },
-                onSelect: selectConversation
-            )
-            .padding(.top, 10)
+            chatHistory
         case .assistant(.code):
             SidebarSystemsList(store: systemStore) {
                 closeDrawer()
@@ -189,21 +183,41 @@ struct SidebarView: View {
                 closeDrawer()
             }
         case .requests(.requests):
-            RequestsSidebarList(
-                state: requestsState,
-                recents: requestsState.recents
-            ) { filter in
-                workspace.navigate(to: .requests(.requests))
-                requestsState.requestsPath = []
-                requestsState.changeRequests?.apply(filter)
+            requestsContext
+        case .assistant(.files), .assistant(.agents):
+            if presentation.isDrawer { Spacer(minLength: 0) } else { chatHistory }
+        case .requests:
+            if presentation.isDrawer { Spacer(minLength: 0) } else { requestsContext }
+        }
+    }
+
+    private var chatHistory: some View {
+        SidebarConversationList(
+            allowsSwipeActions: presentation.isDrawer,
+            searchFocus: searchFocus,
+            onStartChat: {
+                workspace.navigate(to: .assistant(.chats))
+                chatManager.newConversation()
                 closeDrawer()
-            } onOpenRecent: { recent in
-                workspace.navigate(to: .requests(.requests))
-                requestsState.openRequest(id: recent.id)
-                closeDrawer()
-            }
-        case .assistant(.files), .assistant(.agents), .requests:
-            Spacer(minLength: 0)
+            },
+            onSelect: selectConversation
+        )
+        .padding(.top, 10)
+    }
+
+    private var requestsContext: some View {
+        RequestsSidebarList(
+            state: requestsState,
+            recents: requestsState.recents
+        ) { filter in
+            workspace.navigate(to: .requests(.requests))
+            requestsState.requestsPath = []
+            requestsState.changeRequests?.apply(filter)
+            closeDrawer()
+        } onOpenRecent: { recent in
+            workspace.navigate(to: .requests(.requests))
+            requestsState.openRequest(id: recent.id)
+            closeDrawer()
         }
     }
 
