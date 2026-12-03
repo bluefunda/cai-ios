@@ -164,6 +164,19 @@ struct SidebarLayout: Equatable {
         self.init(availableSpaces: workspace.availableSpaces, activeSpace: workspace.activeSpace,
                   requestsRoles: workspace.requestsRoles)
     }
+
+    /// The Assistant / Requests bar below the content on iPhone (compact width), like the
+    /// ChatGPT and Claude apps. Hidden while the keyboard is up so the chat input keeps its
+    /// place above it, and for personal-only users, who have one space (cai-ios#508).
+    func showsBottomSpaceBar(isCompactWidth: Bool, keyboardVisible: Bool) -> Bool {
+        showsSpaceSwitcher && isCompactWidth && !keyboardVisible
+    }
+
+    /// The segmented switcher at the top of the sidebar: the persistent column on iPad and
+    /// Mac only. The iPhone drawer leaves it to the bottom bar.
+    func showsSidebarSpaceSwitcher(inDrawer: Bool) -> Bool {
+        showsSpaceSwitcher && !inDrawer
+    }
 }
 
 // MARK: - Typed Destination State

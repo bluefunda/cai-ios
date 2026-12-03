@@ -17,6 +17,14 @@ enum AppSpace: String, CaseIterable, Identifiable {
         case .requests: return "Requests"
         }
     }
+
+    /// Icon in the iPhone bottom bar.
+    var icon: String {
+        switch self {
+        case .assistant: return "sparkles"
+        case .requests: return "doc.text"
+        }
+    }
 }
 
 // MARK: - Workspace Store

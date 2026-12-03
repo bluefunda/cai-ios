@@ -108,19 +108,23 @@ final class RequestsScreenshotTests: CAIUITests {
         try super.setUpWithError()
     }
 
-    /// Switches to the Requests space and opens its Requests list. Switching space closes
-    /// the iPhone drawer, so it's opened again for the destination row.
+    /// Switches to the Requests space and opens its Requests list. On iPhone the space is
+    /// switched from the bottom bar (cai-ios#508) and Requests is that space's default
+    /// destination, so the list is already showing; on iPad the sidebar's switcher does it.
     @MainActor
     private func openRequestsList() {
+        let bottomBar = app.descendants(matching: .any)["bottombar.space.requests"].firstMatch
+        if bottomBar.waitForExistence(timeout: 10) {
+            bottomBar.tap()
+            sleep(1)
+            return
+        }
         openSidebarIfNeeded()
         let requestsSpace = app.descendants(matching: .any)["sidebar.space.requests"].firstMatch
         XCTAssertTrue(requestsSpace.waitForExistence(timeout: 10), "Requests space missing — check the fixtures flags")
         requestsSpace.tap()
-        sleep(1) // the drawer's close animation
+        sleep(1)
         let requestsRow = app.descendants(matching: .any)["sidebar.destination.requests"].firstMatch
-        if requestsRow.waitForExistence(timeout: 3), !requestsRow.isHittable {
-            openSidebarIfNeeded()
-        }
         if requestsRow.waitForExistence(timeout: 3), requestsRow.isHittable { requestsRow.tap() }
         closeSidebarIfNeeded()
     }

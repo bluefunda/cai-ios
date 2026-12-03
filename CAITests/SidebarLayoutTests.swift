@@ -71,6 +71,32 @@ final class SidebarLayoutTests: XCTestCase {
         XCTAssertEqual(store.currentDestination, .requests(.projects))
     }
 
+    func test_bottomSpaceBar_iPhoneOnly_notWithKeyboard_notForPersonalOnly() {
+        let member = SidebarLayout(workspace: makeStore(flag: true, organizations: ["acme"]))
+        XCTAssertTrue(member.showsBottomSpaceBar(isCompactWidth: true, keyboardVisible: false))
+        XCTAssertFalse(member.showsBottomSpaceBar(isCompactWidth: true, keyboardVisible: true),
+                       "the chat input sits directly above the keyboard")
+        XCTAssertFalse(member.showsBottomSpaceBar(isCompactWidth: false, keyboardVisible: false),
+                       "iPad and Mac keep the sidebar switcher")
+
+        let personal = SidebarLayout(workspace: makeStore(flag: true, organizations: []))
+        XCTAssertFalse(personal.showsBottomSpaceBar(isCompactWidth: true, keyboardVisible: false),
+                       "one space: nothing to switch")
+    }
+
+    func test_sidebarSwitcher_movesOutOfTheiPhoneDrawer() {
+        let member = SidebarLayout(workspace: makeStore(flag: true, organizations: ["trm"]))
+        XCTAssertFalse(member.showsSidebarSpaceSwitcher(inDrawer: true), "the bottom bar replaces it")
+        XCTAssertTrue(member.showsSidebarSpaceSwitcher(inDrawer: false), "iPad / Mac sidebar keeps it")
+
+        let personal = SidebarLayout(workspace: makeStore(flag: true, organizations: []))
+        XCTAssertFalse(personal.showsSidebarSpaceSwitcher(inDrawer: false))
+    }
+
+    func test_spacesHaveBottomBarIcons() {
+        XCTAssertEqual(AppSpace.allCases.map(\.icon), ["sparkles", "doc.text"])
+    }
+
     func test_releases_onlyForReleaseManagers() {
         let member = makeStore(flag: true, organizations: ["trm"])
         member.navigate(to: .requests(.releases))

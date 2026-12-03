@@ -49,10 +49,14 @@ struct AppShell: View {
     @EnvironmentObject var chatManager: ChatManager
     @EnvironmentObject var iapManager: IAPManager
     @EnvironmentObject var workspace: WorkspaceStore
+    @EnvironmentObject var unreadPoller: UnreadCountPoller
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.requestsServices) private var requestsServices
 
     @State private var sidebarOpen = false
+    /// Hides the iPhone bottom bar while the keyboard is up.
+    @State private var keyboardVisible = false
     @State private var activeSheet: AppSheet?
     @State private var safariURL: URL?
     // .doubleColumn (not .automatic, and not .all — that's for 3-column
@@ -258,6 +262,8 @@ struct AppShell: View {
                 topBar
                 content(navigationControl: .drawer(isOpen: $sidebarOpen))
             }
+            // Assistant / Requests below the chat input, like ChatGPT and Claude (cai-ios#508).
+            .safeAreaInset(edge: .bottom, spacing: 0) { bottomSpaceBar }
             .zIndex(0)
 
             if sidebarOpen {
@@ -277,6 +283,7 @@ struct AppShell: View {
                 .zIndex(2)
         }
         .animation(.default, value: sidebarOpen)
+        .trackingKeyboard($keyboardVisible)
         .onChange(of: sidebarOpen) { _, open in
             if open {
                 UIApplication.shared.sendAction(
@@ -284,6 +291,27 @@ struct AppShell: View {
                     to: nil, from: nil, for: nil
                 )
             }
+        }
+    }
+
+    @ViewBuilder
+    private var bottomSpaceBar: some View {
+        let layout = SidebarLayout(workspace: workspace)
+        if layout.showsBottomSpaceBar(isCompactWidth: !isRegular, keyboardVisible: keyboardVisible) {
+            SpaceTabBar(
+                spaces: layout.spaces,
+                selection: layout.activeSpace,
+                // The Requests unread count, as the drawer's switcher showed it, but always
+                // visible now (and not on the space you're already in).
+                badges: layout.activeSpace == .requests
+                    ? [:] : [.requests: unreadPoller.counts?.totalUnreadMessages ?? 0]
+            ) { space in
+                guard space != workspace.activeSpace else { return }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: BFMotion.normal)) {
+                    workspace.activeSpace = space
+                }
+            }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 

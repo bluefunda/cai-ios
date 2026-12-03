@@ -54,7 +54,7 @@ struct SidebarView: View {
         VStack(spacing: 0) {
             header
 
-            if layout.showsSpaceSwitcher {
+            if layout.showsSidebarSpaceSwitcher(inDrawer: presentation.isDrawer) {
                 SpaceSwitcher(
                     spaces: layout.spaces,
                     selection: layout.activeSpace,
