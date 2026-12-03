@@ -46,6 +46,10 @@ private struct A4HSessionScreen: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        // A readable column on a wide Mac window (labels and values stay close together),
+        // centered; iPhone is narrower than this, so it is unaffected.
+        .frame(maxWidth: 680)
+        .frame(maxWidth: .infinity)
         .background(BFColor.surfaceCanvas)
         .navigationTitle("SAP Trial")
         .navigationBarTitleDisplayMode(.inline)
@@ -95,6 +99,7 @@ private struct A4HSessionScreen: View {
             .controlSize(.large)
             .tint(BFColor.primary)
             .disabled(model.isBusy)
+            .bfPointerHover()
         }
     }
 
@@ -235,6 +240,7 @@ private struct A4HSessionScreen: View {
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("Copy Host")
+                    .bfPointerHover()
                     .task(id: copied) {
                         guard copied else { return }
                         try? await Task.sleep(for: .seconds(1.5))
@@ -281,6 +287,7 @@ private struct A4HSessionScreen: View {
             if session.canWarm {
                 Button("Warm Up SAP") { Task { await model.warm() } }
                     .disabled(model.isBusy)
+                    .bfPointerHover()
             }
         } header: {
             Text("SAP Warm-Up")
@@ -299,12 +306,14 @@ private struct A4HSessionScreen: View {
             Section {
                 Button("Extend by 1 Hour") { Task { await model.extend() } }
                     .disabled(model.isBusy)
+                    .bfPointerHover()
             }
         }
         if session.isActive {
             Section {
                 Button(session.isStarting ? "Cancel Start" : "End Session", role: .destructive) { confirmEnd = true }
                     .disabled(model.isBusy)
+                    .bfPointerHover()
             }
         }
     }
