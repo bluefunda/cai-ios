@@ -864,8 +864,7 @@ struct MessageView: View {
         .padding(.vertical, 6)
     }
 
-    // Left-aligned response, in a rounded background that grows with the content —
-    // matches cai-android's MessageBubble (assistantBg + animateContentSize()).
+    // Left-aligned response, drawn straight on the page (no background card).
     private var assistantContent: some View {
         VStack(alignment: .leading, spacing: 8) {
             // Live tool-use status (bluefunda/cai-ios#310) — only present when the backend
@@ -886,7 +885,7 @@ struct MessageView: View {
                 )
             }
 
-            // Mutually exclusive with the boxed content below — matches cai-android's
+            // Mutually exclusive with the answer below — matches cai-android's
             // MessageBubble (`if (content.isEmpty && isStreaming) StreamingIndicator() else
             // Column(background) { ... }`). Showing both at once put an empty rounded box on
             // screen before any real text existed. Also suppressed once real steps exist above —
@@ -912,15 +911,10 @@ struct MessageView: View {
                     wasStopped: wasStopped,
                     onRevealingChanged: onRevealingChanged
                 )
-                // Bordered answer card (refined chat chrome, #320); inline tool groups sit inside it.
+                // Plain text on the page, no card (like claude.ai and ChatGPT): only the user's
+                // prompt sits in a bubble. Lines up with the thinking row above.
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                .background(BFColor.surfaceCard, in: RoundedRectangle(cornerRadius: BFRadius.card, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: BFRadius.card, style: .continuous)
-                        .strokeBorder(BFColor.hairline, lineWidth: 0.5)
-                )
+                .padding(.vertical, 4)
                 // A short preview: a long answer otherwise shrinks to an unreadable column
                 // above the menu on iPhone.
                 .contextMenu {
