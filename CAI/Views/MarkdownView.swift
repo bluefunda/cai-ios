@@ -873,18 +873,65 @@ private struct SummaryCardView: View {
     }
 }
 
-// MARK: - Table (adaptive: definition list or stacked row card — never horizontal scroll)
+// MARK: - Table (adaptive — never horizontal scroll)
+//
+// Wide layouts (Mac, iPad) get a real table whose cell text wraps, like claude.ai's; a phone
+// gets a definition list (2 columns) or stacked row cards (3+), which read better at that width.
+// Very wide tables (more than gridMaxColumns) stay stacked everywhere, where columns would
+// otherwise be squeezed to a word each.
 
 private struct TableBlockView: View {
     let headers: [String]
     let rows: [[String]]
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private static let gridMaxColumns = 5
 
     var body: some View {
-        if headers.count <= 2 {
+        if sizeClass == .regular, headers.count >= 2, headers.count <= Self.gridMaxColumns {
+            GridTableView(headers: headers, rows: rows)
+        } else if headers.count <= 2 {
             DefinitionListView(headers: headers, rows: rows)
         } else {
             StackedRowCardView(headers: headers, rows: rows)
         }
+    }
+}
+
+// MARK: - Grid Table (wide layouts — columns side by side, cell text wraps)
+
+private struct GridTableView: View {
+    let headers: [String]
+    let rows: [[String]]
+
+    var body: some View {
+        Grid(alignment: .topLeading, horizontalSpacing: 0, verticalSpacing: 0) {
+            GridRow {
+                ForEach(headers.indices, id: \.self) { col in
+                    cell(headers[col], font: BFFont.responseTableHeader)
+                        .background(Color.secondary.opacity(0.08))
+                }
+            }
+            ForEach(rows.indices, id: \.self) { rowIdx in
+                Divider().gridCellUnsizedAxes(.horizontal)
+                GridRow {
+                    ForEach(headers.indices, id: \.self) { col in
+                        let row = rows[rowIdx]
+                        cell(col < row.count ? row[col] : "", font: BFFont.responseTable)
+                    }
+                }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.2), lineWidth: 1))
+    }
+
+    private func cell(_ text: String, font: Font) -> some View {
+        InlineMarkdownText(text: text, font: font, fillWidth: true)
+            .equatable()
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
