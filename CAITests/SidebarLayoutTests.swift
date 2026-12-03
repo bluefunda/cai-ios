@@ -84,41 +84,58 @@ final class SidebarLayoutTests: XCTestCase {
                        "one space: nothing to switch")
     }
 
-    func test_sidebarSwitcher_movesOutOfTheiPhoneDrawer() {
-        let member = SidebarLayout(workspace: makeStore(flag: true, organizations: ["trm"]))
-        XCTAssertFalse(member.showsSidebarSpaceSwitcher(inDrawer: true), "the bottom bar replaces it")
-        XCTAssertTrue(member.showsSidebarSpaceSwitcher(inDrawer: false), "iPad / Mac sidebar keeps it")
-
-        let personal = SidebarLayout(workspace: makeStore(flag: true, organizations: []))
-        XCTAssertFalse(personal.showsSidebarSpaceSwitcher(inDrawer: false))
+    func test_rail_listsEveryFeature_forAnOrganizationMember() {
+        let member = SidebarLayout(workspace: makeStore(flag: true, organizations: ["acme"]))
+        // No release-manager or admin role: Releases and the admin pages are left out.
+        XCTAssertEqual(member.railItems, [
+            .destination(.assistant(.chats)), .destination(.assistant(.files)), .destination(.assistant(.agents)),
+            .notifications,
+            .destination(.requests(.messages)), .destination(.requests(.requests)),
+            .destination(.requests(.projects)), .destination(.requests(.teams)),
+            .destination(.requests(.git)), .destination(.requests(.requestTemplates))
+        ])
     }
 
-    func test_bottomBar_hasNotificationsTab_onlyWithRequests() {
-        let member = SidebarLayout(workspace: makeStore(flag: true, organizations: ["acme"]))
-        XCTAssertEqual(member.bottomTabs, [.space(.assistant), .space(.requests), .notifications])
+    func test_rail_followsRoles_andIsAssistantOnlyForPersonalAccounts() {
+        let admin = SidebarLayout(workspace: makeStore(flag: true, organizations: ["trm"],
+                                                       requestsRoles: ["admin", "release-manager"]))
+        XCTAssertTrue(admin.railItems.contains(.destination(.requests(.releases))))
+        XCTAssertTrue(admin.railItems.contains(.destination(.requests(.configurations))))
 
         let personal = SidebarLayout(workspace: makeStore(flag: true, organizations: []))
-        XCTAssertEqual(personal.bottomTabs, [.space(.assistant)], "no Requests, no inbox")
+        XCTAssertEqual(personal.railItems, [.destination(.assistant(.chats)), .destination(.assistant(.files)),
+                                            .destination(.assistant(.agents))],
+                       "no Requests: no Notifications and no Requests features")
+        XCTAssertFalse(personal.railItems.contains(.notifications))
 
         let flagOff = SidebarLayout(workspace: makeStore(flag: false, organizations: ["trm"]))
-        XCTAssertFalse(flagOff.bottomTabs.contains(.notifications))
+        XCTAssertFalse(flagOff.railItems.contains(.notifications))
     }
 
-    func test_notificationsBell_movesOutOfTheiPhoneDrawer() {
-        let member = SidebarLayout(workspace: makeStore(flag: true, organizations: ["trm"]))
-        XCTAssertFalse(member.showsSidebarBell(inDrawer: true), "the Notifications tab replaces it")
-        XCTAssertTrue(member.showsSidebarBell(inDrawer: false), "iPad / Mac sidebar keeps the bell")
-
-        let personal = SidebarLayout(workspace: makeStore(flag: true, organizations: []))
-        XCTAssertFalse(personal.showsSidebarBell(inDrawer: false))
+    func test_contextColumn_onlyForFeaturesWithAList() {
+        func shows(_ destination: SidebarDestination, inbox: Bool = false) -> Bool {
+            SidebarLayout.showsContextColumn(destination: destination, inboxShown: inbox)
+        }
+        XCTAssertTrue(shows(.assistant(.chats)), "chat history")
+        XCTAssertTrue(shows(.requests(.requests)), "filters and recents")
+        XCTAssertTrue(shows(.requests(.projects), inbox: true), "the inbox, whatever the detail shows")
+        for destination in [SidebarDestination.assistant(.files), .assistant(.agents), .requests(.messages),
+                            .requests(.projects), .requests(.releases), .requests(.teams), .requests(.git),
+                            .requests(.requestTemplates), .requests(.configurations)] {
+            XCTAssertFalse(shows(destination), "\(destination) has no list: the detail takes the width")
+        }
     }
 
-    func test_bottomTabs_haveStableIdentifiersAndIcons() {
-        XCTAssertEqual(BottomTab.space(.requests).accessibilityIdentifier, "bottombar.space.requests",
-                       "the screenshot UI test taps this")
-        XCTAssertEqual(BottomTab.notifications.accessibilityIdentifier, "bottombar.notifications")
-        XCTAssertEqual(BottomTab.notifications.icon, "bell")
-        XCTAssertEqual(BottomTab.notifications.title, "Notifications")
+    func test_railItems_haveShortTitlesIconsAndStableIdentifiers() {
+        XCTAssertEqual(RailItem.destination(.assistant(.chats)).title, "Assistant")
+        XCTAssertEqual(RailItem.destination(.requests(.requestTemplates)).title, "Templates")
+        XCTAssertEqual(RailItem.notifications.icon, "bell")
+        XCTAssertEqual(RailItem.destination(.requests(.requests)).accessibilityIdentifier,
+                       "rail.requests.requests", "the screenshot UI test taps this on iPad")
+        XCTAssertEqual(RailItem.notifications.accessibilityIdentifier, "rail.notifications")
+        let all = SidebarLayout(workspace: makeStore(flag: true, organizations: ["trm"],
+                                                     requestsRoles: ["admin", "release-manager"])).railItems
+        XCTAssertEqual(Set(all.map(\.id)).count, all.count, "ids are unique")
     }
 
     func test_spacesHaveBottomBarIcons() {

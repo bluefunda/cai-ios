@@ -1,14 +1,14 @@
 import SwiftUI
 
 // MARK: - Sidebar
-// One sidebar for every platform (docs/BLUEREQUESTS_INTEGRATION.md P3), replacing the
-// old SidebarContent (iPad/Mac split view) + SidebarDrawer (iPhone overlay) pair, which
-// had drifted apart. Layers, top to bottom:
+// One sidebar for every platform (docs/BLUEREQUESTS_INTEGRATION.md P3). On iPad and Mac it is
+// the context column beside the feature rail (cai-ios#510); on iPhone it is the overlay
+// drawer. Layers, top to bottom:
 //
 //   1  header        brand, plus the sidebar toggle (iPad) or New Chat (iPhone drawer)
-//   2  space switch  Assistant | Requests — only when the user has both (P2)
-//   3a destinations  fixed rows for the active space
-//   3b context       what belongs to the destination: chat history, SAP systems, …
+//   3a destinations  fixed rows for the active space — iPhone drawer only; on iPad and Mac the
+//                    feature rail lists every feature instead
+//   3b context       what belongs to the selected feature: chat history, the inbox, filters, …
 //   4  footer        upgrade pill + profile row with the org chip
 //
 // The two presentations differ only in what happens around an action: the drawer
@@ -33,10 +33,8 @@ struct SidebarView: View {
     @EnvironmentObject var iapManager: IAPManager
     @EnvironmentObject var workspace: WorkspaceStore
     @EnvironmentObject var unreadPoller: UnreadCountPoller
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.requestsServices) private var requestsServices
     @ObservedObject private var myPhoto = MyProfilePhoto.shared
-    @Environment(\.scenePhase) private var scenePhase
 
     let presentation: SidebarPresentation
     @ObservedObject var systemStore: SAPSystemStore
@@ -46,6 +44,9 @@ struct SidebarView: View {
     let onOpenSubscription: () -> Void
     let onOpenURL: (URL) -> Void
     let onManageSystems: () -> Void
+    /// iPad / Mac: the Notifications item is selected, so the inbox is the context list.
+    var showsInbox = false
+    var onOpenInboxItem: (InboxItem) -> Void = { _ in }
 
     private let helpURL = URL(string: "https://docs.bluefunda.com/")!
 
@@ -54,23 +55,13 @@ struct SidebarView: View {
         VStack(spacing: 0) {
             header
 
-            if layout.showsSidebarSpaceSwitcher(inDrawer: presentation.isDrawer) {
-                SpaceSwitcher(
-                    spaces: layout.spaces,
-                    selection: layout.activeSpace,
-                    badges: spaceBadges(active: layout.activeSpace)
-                ) { space in
-                    switchSpace(to: space)
-                }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 10)
-            }
-
             // 3a + 3b swap as one unit when the space changes, so the cross-fade
             // (P13 motion) reads as one move rather than two.
             VStack(spacing: 0) {
-                destinationRows(layout.destinations)
-                BFHairline()
+                if presentation.isDrawer {
+                    destinationRows(layout.destinations)
+                    BFHairline()
+                }
                 contextList
             }
             .id(layout.activeSpace)
@@ -82,21 +73,12 @@ struct SidebarView: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background(BFColor.surfaceSidebar)
         .modifier(PresentationChrome(presentation: presentation))
-        // The Messages badge: re-read every 10 s while BlueRequests is available and the
-        // app is in the foreground (as on the web).
         // The profile photo for the avatar below (it's stored on the Requests side).
         .task(id: workspace.isRequestsAvailable ? authManager.currentUser?.id : nil) {
             myPhoto.url = nil
             guard workspace.isRequestsAvailable, let requestsServices,
                   let userId = authManager.currentUser?.id else { return }
             await ProfileViewModel(service: requestsServices.profileService, userId: userId).load()
-        }
-        .task(id: workspace.isRequestsAvailable && scenePhase == .active) {
-            guard workspace.isRequestsAvailable && scenePhase == .active else { return }
-            while !Task.isCancelled {
-                await requestsState.refreshMessagesBadge()
-                try? await Task.sleep(for: .seconds(10))
-            }
         }
     }
 
@@ -121,18 +103,6 @@ struct SidebarView: View {
                 .font(BFFont.sidebarHeader)
                 .foregroundStyle(.primary)
             Spacer()
-            // In both spaces whenever Requests is available; opening an entry switches to Requests.
-            if SidebarLayout(workspace: workspace).showsSidebarBell(inDrawer: presentation.isDrawer) {
-                InboxBellButton(onOpenRequest: { id in
-                    workspace.navigate(to: .requests(.requests))
-                    requestsState.openRequest(id: id)
-                    closeDrawer()
-                }, onOpenConversation: { id in
-                    workspace.navigate(to: .requests(.messages))
-                    requestsState.openConversation(id: id)
-                    closeDrawer()
-                })
-            }
             #if !targetEnvironment(macCatalyst)
             if case .split(let columnVisibility) = presentation {
                 SidebarToggleButton(columnVisibility: columnVisibility)
@@ -189,6 +159,15 @@ struct SidebarView: View {
 
     @ViewBuilder
     private var contextList: some View {
+        if showsInbox {
+            InboxListView(onOpen: onOpenInboxItem, embedded: true)
+        } else {
+            destinationContext
+        }
+    }
+
+    @ViewBuilder
+    private var destinationContext: some View {
         switch workspace.currentDestination {
         case .assistant(.chats):
             SidebarConversationList(
@@ -236,12 +215,6 @@ struct SidebarView: View {
     private var unreadCount: Int {
         guard workspace.isRequestsAvailable else { return 0 }
         return unreadPoller.counts?.totalUnreadMessages ?? 0
-    }
-
-    /// The Requests segment carries the count only while the user is in the other space;
-    /// inside Requests, the Requests row shows it instead.
-    private func spaceBadges(active: AppSpace) -> [AppSpace: Int] {
-        active == .requests ? [:] : [.requests: unreadCount]
     }
 
     private func selectConversation(_ convo: Conversation) {
@@ -418,16 +391,6 @@ struct SidebarView: View {
     }
 
     // MARK: - Actions
-
-    private func switchSpace(to space: AppSpace) {
-        guard space != workspace.activeSpace else { return }
-        // Cross-fade layers 3a/3b (P13); none under Reduce Motion.
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: BFMotion.normal)) {
-            workspace.activeSpace = space
-        }
-        // The iPhone drawer stays open on a space switch, showing the new space's menu to pick
-        // from (as Slack and Teams do); picking a destination closes it.
-    }
 
     /// Closes the iPhone drawer; a no-op for the persistent split-view column.
     private func closeDrawer() {

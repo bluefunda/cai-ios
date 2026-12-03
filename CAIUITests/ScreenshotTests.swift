@@ -110,7 +110,7 @@ final class RequestsScreenshotTests: CAIUITests {
 
     /// Switches to the Requests space and opens its Requests list. On iPhone the space is
     /// switched from the bottom bar (cai-ios#508) and Requests is that space's default
-    /// destination, so the list is already showing; on iPad the sidebar's switcher does it.
+    /// destination, so the list is already showing; on iPad the feature rail does it.
     @MainActor
     private func openRequestsList() {
         let bottomBar = app.descendants(matching: .any)["bottombar.space.requests"].firstMatch
@@ -119,14 +119,11 @@ final class RequestsScreenshotTests: CAIUITests {
             sleep(1)
             return
         }
-        openSidebarIfNeeded()
-        let requestsSpace = app.descendants(matching: .any)["sidebar.space.requests"].firstMatch
-        XCTAssertTrue(requestsSpace.waitForExistence(timeout: 10), "Requests space missing — check the fixtures flags")
-        requestsSpace.tap()
+        // iPad and Mac: the feature rail lists Requests directly (cai-ios#510).
+        let rail = app.descendants(matching: .any)["rail.requests.requests"].firstMatch
+        XCTAssertTrue(rail.waitForExistence(timeout: 10), "Requests missing from the rail — check the fixtures flags")
+        rail.tap()
         sleep(1)
-        let requestsRow = app.descendants(matching: .any)["sidebar.destination.requests"].firstMatch
-        if requestsRow.waitForExistence(timeout: 3), requestsRow.isHittable { requestsRow.tap() }
-        closeSidebarIfNeeded()
     }
 
     @MainActor

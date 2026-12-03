@@ -129,6 +129,19 @@ enum SidebarDestination: Hashable, Identifiable {
         }
     }
 
+    /// The short label under its icon in the iPad / Mac feature rail.
+    var railTitle: String {
+        switch self {
+        case .assistant(.chats): return "Assistant"
+        case .assistant(let destination): return destination.title
+        case .requests(.requestTemplates): return "Templates"
+        case .requests(.userManagement): return "Users"
+        case .requests(.manageTeams): return "Team Admin"
+        case .requests(.configurations): return "Config"
+        case .requests(let destination): return destination.title
+        }
+    }
+
     /// `sidebar.destination.chats`, `sidebar.destination.requests`, …
     var accessibilityIdentifier: String {
         switch self {
@@ -171,6 +184,39 @@ enum BottomTab: Hashable, Identifiable {
     var accessibilityIdentifier: String { "bottombar.\(id)" }
 }
 
+// MARK: - Feature Rail Items
+
+/// One item of the iPad / Mac feature rail (cai-ios#510): a destination, or the Notifications
+/// inbox, which is not a destination of its own.
+enum RailItem: Hashable, Identifiable {
+    case destination(SidebarDestination)
+    case notifications
+
+    var id: String {
+        switch self {
+        case .destination(let destination): return destination.id
+        case .notifications: return "notifications"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .destination(let destination): return destination.railTitle
+        case .notifications: return "Notifications"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .destination(let destination): return destination.icon
+        case .notifications: return "bell"
+        }
+    }
+
+    /// `rail.assistant.chats`, `rail.requests.requests`, `rail.notifications`.
+    var accessibilityIdentifier: String { "rail.\(id)" }
+}
+
 // MARK: - Sidebar Layout
 // What the sidebar shows, worked out from the workspace alone so it can be unit
 // tested: a personal-only user must get no space switcher and no Requests rows.
@@ -180,9 +226,11 @@ struct SidebarLayout: Equatable {
     let spaces: [AppSpace]
     let activeSpace: AppSpace
     let destinations: [SidebarDestination]
+    let requestsRoles: [String]
 
     init(availableSpaces: [AppSpace], activeSpace: AppSpace, requestsRoles: [String] = []) {
         spaces = availableSpaces
+        self.requestsRoles = requestsRoles
         showsSpaceSwitcher = availableSpaces.count > 1
         // Never render a space the user can't use, whatever was persisted.
         self.activeSpace = availableSpaces.contains(activeSpace) ? activeSpace : .assistant
@@ -211,16 +259,27 @@ struct SidebarLayout: Equatable {
         spaces.map { .space($0) } + (spaces.contains(.requests) ? [.notifications] : [])
     }
 
-    /// The notifications bell in the sidebar header: the persistent column on iPad and Mac.
-    /// The iPhone drawer leaves it to the bottom bar's Notifications tab.
-    func showsSidebarBell(inDrawer: Bool) -> Bool {
-        spaces.contains(.requests) && !inDrawer
+    /// Everything the iPad / Mac feature rail lists, in order: the Assistant features, then
+    /// (when Requests is available) Notifications and the Requests features this user's roles
+    /// allow. Not tied to the active space: the rail shows them all at once.
+    var railItems: [RailItem] {
+        var items = AssistantDestination.visible.map { RailItem.destination(.assistant($0)) }
+        if spaces.contains(.requests) {
+            items.append(.notifications)
+            items += RequestsDestination.available(roles: requestsRoles).map { .destination(.requests($0)) }
+        }
+        return items
     }
 
-    /// The segmented switcher at the top of the sidebar: the persistent column on iPad and
-    /// Mac only. The iPhone drawer leaves it to the bottom bar.
-    func showsSidebarSpaceSwitcher(inDrawer: Bool) -> Bool {
-        showsSpaceSwitcher && !inDrawer
+    /// Whether the column beside the rail has a list for the selected feature: chat history,
+    /// the inbox, or request filters. Every other feature goes without it and the detail
+    /// takes the width.
+    static func showsContextColumn(destination: SidebarDestination, inboxShown: Bool) -> Bool {
+        if inboxShown { return true }
+        switch destination {
+        case .assistant(.chats), .assistant(.code), .requests(.requests): return true
+        case .assistant(.files), .assistant(.agents), .requests: return false
+        }
     }
 }
 
