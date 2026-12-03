@@ -102,6 +102,17 @@ final class A4HSessionStateTests: XCTestCase {
         XCTAssertNil(A4HSession(state: "none").stepDetail)
     }
 
+    func test_progressFraction_fillsThenGivesWayToIndeterminate() {
+        XCTAssertEqual(A4HProgress.fraction(elapsed: 0, expected: 60), 0)
+        XCTAssertEqual(A4HProgress.fraction(elapsed: 30, expected: 60) ?? -1, 0.5, accuracy: 0.001)
+        XCTAssertEqual(A4HProgress.fraction(elapsed: 59.9, expected: 60) ?? -1, 0.95, accuracy: 0.001, "never reads as full")
+        XCTAssertNil(A4HProgress.fraction(elapsed: 60, expected: 60), "over the usual time: indeterminate")
+        XCTAssertEqual(A4HProgress.fraction(elapsed: -3, expected: 60), 0)
+        XCTAssertEqual(A4HProgress.clock(65), "1:05")
+        XCTAssertEqual(A4HProgress.clock(5), "0:05")
+        XCTAssertEqual(A4HProgress.clock(-1), "0:00")
+    }
+
     func test_errorWording() {
         XCTAssertEqual(A4HServiceError(code: "no_session", message: "x").errorDescription,
                        "There is no running session.")
@@ -191,6 +202,32 @@ final class A4HSessionViewModelTests: XCTestCase {
         XCTAssertNil(model.startingSince, "ready: no more elapsed readout")
     }
 
+    func test_warm_runsAClockWhileWarming_andClearsItWhenDone() async {
+        let service = StubA4HService()
+        let model = A4HSessionViewModel(service: service)
+        XCTAssertNil(model.warmingSince)
+
+        service.next = .success(A4HSession(state: "sap_running", warm: "warming"))
+        await model.warm()
+        XCTAssertNotNil(model.warmingSince)
+        let first = model.warmingSince
+
+        await model.refresh()
+        XCTAssertEqual(model.warmingSince, first, "polling doesn't restart it")
+
+        service.next = .success(A4HSession(state: "sap_running", warm: "warm"))
+        await model.refresh()
+        XCTAssertNil(model.warmingSince)
+    }
+
+    func test_warm_thatIsRefused_leavesNoClock() async {
+        let service = StubA4HService()
+        let model = A4HSessionViewModel(service: service)
+        service.next = .failure(A4HServiceError(code: "not_ready", message: nil))
+        await model.warm()
+        XCTAssertNil(model.warmingSince)
+    }
+
     func test_start_thatIsRefused_doesNotLeaveAClockRunning() async {
         let service = StubA4HService()
         let model = A4HSessionViewModel(service: service)
@@ -230,5 +267,71 @@ final class A4HSessionViewModelTests: XCTestCase {
         XCTAssertEqual(service.calls.count, 3, "it kept asking after a failed refresh")
         XCTAssertEqual(model.session?.stateValue, .sapRunning, "the last good session stays")
         XCTAssertEqual(model.error, A4HSessionViewModel.connectionError)
+    }
+}
+
+// MARK: - Simulated service
+
+private final class FakeClock: @unchecked Sendable {
+    var date = Date(timeIntervalSince1970: 1_000_000)
+    func advance(_ seconds: TimeInterval) { date = date.addingTimeInterval(seconds) }
+}
+
+final class FixtureA4HServiceTests: XCTestCase {
+    func test_walksThroughEveryStateToReady_thenWarmsAndExtendsAndEnds() async throws {
+        let clock = FakeClock()
+        let service = FixtureA4HService(now: { clock.date })
+
+        let none = try await service.session()
+        XCTAssertEqual(none.stateValue, .noSession)
+
+        let started = try await service.start()
+        XCTAssertEqual(started.stateValue, .provisioningVM)
+
+        clock.advance(FixtureA4HService.vmRunningAt + 1)
+        let vm = try await service.session()
+        XCTAssertEqual(vm.stateValue, .vmRunning)
+
+        clock.advance(FixtureA4HService.waitingForSAPAt - FixtureA4HService.vmRunningAt)
+        let sap = try await service.session()
+        XCTAssertEqual(sap.stateValue, .waitingForSAP)
+
+        clock.advance(FixtureA4HService.readyAt)
+        let ready = try await service.session()
+        XCTAssertTrue(ready.isReady)
+        XCTAssertNotNil(ready.publicIp)
+        XCTAssertNotNil(ready.deadlineDate)
+
+        let warming = try await service.warm()
+        XCTAssertEqual(warming.warmValue, .warming)
+        clock.advance(FixtureA4HService.warmUpTakes + 1)
+        let warm = try await service.session()
+        XCTAssertEqual(warm.warmValue, .warm)
+
+        let before = try XCTUnwrap(warm.deadlineDate)
+        let extended = try await service.extend()
+        XCTAssertEqual(try XCTUnwrap(extended.deadlineDate).timeIntervalSince(before), 3600, accuracy: 1)
+
+        let ended = try await service.terminate()
+        XCTAssertEqual(ended.stateValue, .terminated)
+        XCTAssertTrue(ended.canStart)
+    }
+
+    func test_warmAndExtendBeforeReady_areRefusedLikeTheRealBackend() async throws {
+        let clock = FakeClock()
+        let service = FixtureA4HService(now: { clock.date })
+        _ = try await service.start()
+        do {
+            _ = try await service.warm()
+            XCTFail("warm before ready should be refused")
+        } catch let error as A4HServiceError {
+            XCTAssertEqual(error.code, "not_ready")
+        }
+        do {
+            _ = try await service.extend()
+            XCTFail("extend before ready should be refused")
+        } catch let error as A4HServiceError {
+            XCTAssertEqual(error.code, "not_ready")
+        }
     }
 }

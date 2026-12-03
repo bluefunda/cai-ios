@@ -3,6 +3,8 @@ import SwiftUI
 // MARK: - SAP Trial Destination
 // Ported from trm web's SAP ABAP Trial page (a4hSession.js). Start a temporary SAP trial
 // system, watch it come up, warm it, extend it, and end it (which deletes the system).
+// Laid out as a standard grouped list: sections for status, connection, warm-up and
+// actions, with the destructive action on its own at the bottom.
 
 struct A4HSessionView: View {
     @ObservedObject var state: RequestsState
@@ -26,34 +28,23 @@ private struct A4HSessionScreen: View {
     let navigationControl: ShellNavigationControl
 
     @State private var confirmEnd = false
+    @State private var copied = false
     @State private var now = Date()
     private let clock = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Start your own temporary SAP ABAP trial system. It takes about four minutes to be ready. "
-                     + "The session ends after three hours (you can extend it by one hour at a time) or after "
-                     + "an hour of inactivity, and the system is deleted when it ends.")
-                    .font(RQFont.body)
-                    .foregroundStyle(BFColor.secondaryAdaptive)
-
-                if let error = model.error {
-                    Text(error)
-                        .font(RQFont.body)
-                        .foregroundStyle(BFColor.statusRedText)
-                        .accessibilityIdentifier("a4h.error")
+        Group {
+            if let session = model.session {
+                if session.canStart {
+                    emptyState(session)
+                } else {
+                    sessionList(session)
                 }
-
-                if let session = model.session {
-                    card(session)
-                } else if model.error == nil {
-                    ProgressView().frame(maxWidth: .infinity)
-                }
+            } else if let error = model.error {
+                RequestsErrorCard(message: error) { Task { await model.refresh() } }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding(16)
-            .frame(maxWidth: 640, alignment: .leading)
-            .frame(maxWidth: .infinity)
         }
         .background(BFColor.surfaceCanvas)
         .navigationTitle("SAP Trial")
@@ -63,163 +54,273 @@ private struct A4HSessionScreen: View {
         // change of state or warm-up restarts it (cancelling any sleep) at the new pace.
         .task(id: model.session.map { "\($0.state)/\($0.warm ?? "")" }) { await model.run() }
         .onReceive(clock) { now = $0 }
-        .refreshable { await model.refresh() }
-        .confirmationDialog("End your SAP trial system?", isPresented: $confirmEnd, titleVisibility: .visible) {
-            Button("End session", role: .destructive) { Task { await model.end() } }
-            Button("Keep it", role: .cancel) {}
+        .confirmationDialog(endTitle, isPresented: $confirmEnd, titleVisibility: .visible) {
+            Button(endButton, role: .destructive) { Task { await model.end() } }
+            Button("Keep It", role: .cancel) {}
         } message: {
             Text("The system and anything saved on it will be deleted. This cannot be undone.")
         }
     }
 
-    // MARK: Card
+    private var isStartingNow: Bool { model.session?.isStarting == true }
+    private var endTitle: String { isStartingNow ? "Cancel Starting Your System?" : "End Your SAP Trial System?" }
+    private var endButton: String { isStartingNow ? "Cancel Start" : "End Session" }
 
-    private func card(_ session: A4HSession) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            row("Status", session.stateLabel)
-                .accessibilityIdentifier("a4h.status")
+    // MARK: Nothing running
 
-            if session.isStarting {
-                startingProgress(session)
-            } else if let step = session.activeStep {
-                steps(active: step, spinning: false)
+    private func emptyState(_ session: A4HSession) -> some View {
+        ContentUnavailableView {
+            Label(session.stateValue == .terminated ? "Session Ended" : "No Active Session",
+                  systemImage: "server.rack")
+        } description: {
+            Text("Start your own temporary SAP ABAP trial system. It takes about four minutes to be ready, "
+                 + "and is deleted when the session ends.")
+        } actions: {
+            if let error = model.error {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(BFColor.statusRedText)
+                    .accessibilityIdentifier("a4h.error")
+            }
+            Button {
+                Task { await model.start() }
+            } label: {
+                if model.isBusy {
+                    HStack(spacing: 8) { ProgressView().controlSize(.small); Text(model.busyLabel ?? "Starting…") }
+                } else {
+                    Text("Start Session")
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .tint(BFColor.primary)
+            .disabled(model.isBusy)
+        }
+    }
+
+    // MARK: A session
+
+    private func sessionList(_ session: A4HSession) -> some View {
+        List {
+            if let error = model.error {
+                Section {
+                    Label(error, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(BFColor.statusRedText)
+                        .accessibilityIdentifier("a4h.error")
+                }
+            }
+
+            statusSection(session)
+
+            if session.isActive, let host = session.publicIp { connectionSection(session, host: host) }
+            if session.isReady, session.warmValue != .unavailable { warmSection(session) }
+            actionsSection(session)
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .refreshable { await model.refresh() }
+        .animation(.default, value: session)
+    }
+
+    // MARK: Status
+
+    private func statusSection(_ session: A4HSession) -> some View {
+        Section {
+            LabeledContent("Status") {
+                Text(session.stateLabel)
+                    .foregroundStyle(session.isReady ? BFColor.primary : Color.primary)
+                    .accessibilityIdentifier("a4h.status")
             }
 
             if let label = model.busyLabel {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text(label).font(RQFont.body)
+                    Text(label).foregroundStyle(.secondary)
                 }
                 .accessibilityIdentifier("a4h.busy")
             }
 
+            if session.isStarting {
+                startingProgress(session)
+            }
+
             if session.isReady, let remaining = session.remainingText(now: now) {
-                row("Time remaining", remaining)
+                LabeledContent("Time Remaining", value: remaining)
             }
-
-            if session.isReady, session.warmValue != .unavailable {
-                row("SAP warm-up", warmText(session.warmValue))
+        } header: {
+            Text("Status")
+        } footer: {
+            if session.isReady {
+                Text("The session ends after three hours, or after an hour of inactivity. "
+                     + "You can extend it by one hour at a time.")
             }
-
-            if let host = session.publicIp, session.isActive {
-                if !session.isReady {
-                    Text("The address is known, but SAP is still starting. Connect once the status shows Ready.")
-                        .font(RQFont.meta)
-                        .foregroundStyle(BFColor.secondaryAdaptive)
-                }
-                HStack(alignment: .firstTextBaseline) {
-                    row("Host", host)
-                    Button("Copy") { UIPasteboard.general.string = host }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Copy host")
-                }
-                row("SAP GUI", "Instance 00 (port 3200)")
-                row("ABAP Development Tools", "http://\(host):50000 · https://\(host):50001")
-            }
-
-            actions(session)
         }
-        .padding(16)
-        .background(BFColor.surfaceRaised, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(BFColor.hairline))
     }
 
-    /// The wait: an animated bar, elapsed time against the usual four minutes, the current
-    /// step spelled out, and when the screen last heard back.
+    /// The wait: a bar that fills against the usual four minutes (indeterminate once it runs
+    /// over), the steps with a check or spinner, and when the screen last heard back.
     private func startingProgress(_ session: A4HSession) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ProgressView().progressViewStyle(.linear).tint(BFColor.primary)
+        let elapsed = model.startingSince.map { now.timeIntervalSince($0) } ?? 0
+        return VStack(alignment: .leading, spacing: 12) {
+            progressBar(elapsed: elapsed, expected: A4HProgress.startingSeconds,
+                        caption: "Usually about 4 minutes")
+                .accessibilityIdentifier("a4h.progress")
+
+            ForEach(Array(A4HSession.steps.enumerated()), id: \.offset) { index, label in
+                stepRow(label, index: index, active: session.activeStep ?? 0)
+            }
+
             HStack {
-                if let since = model.startingSince {
-                    Text("Elapsed \(Self.clock(now.timeIntervalSince(since))) · usually about 4 min")
-                }
+                if let detail = session.stepDetail { Text(detail) }
                 Spacer()
-                if let updated = model.lastUpdated {
-                    Text("Updated \(Self.ago(now.timeIntervalSince(updated)))")
-                }
+                if let updated = model.lastUpdated { Text("Updated \(Self.ago(now.timeIntervalSince(updated)))") }
             }
-            .font(RQFont.meta.monospacedDigit())
-            .foregroundStyle(BFColor.secondaryAdaptive)
-            .accessibilityIdentifier("a4h.elapsed")
-
-            steps(active: session.activeStep ?? 0, spinning: true)
-
-            if let detail = session.stepDetail {
-                Text(detail).font(RQFont.meta).foregroundStyle(BFColor.secondaryAdaptive)
-            }
+            .font(.footnote.monospacedDigit())
+            .foregroundStyle(.secondary)
         }
+        .padding(.vertical, 4)
     }
 
-    /// Vertical so each step has room: a check when done, a spinner on the one in progress.
-    private func steps(active: Int, spinning: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(A4HSession.steps.enumerated()), id: \.offset) { index, label in
-                HStack(spacing: 10) {
-                    ZStack {
-                        if index < active {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(BFColor.primary)
-                        } else if index == active && spinning {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Image(systemName: "circle").foregroundStyle(BFColor.secondaryAdaptive)
-                        }
-                    }
-                    .frame(width: 20, height: 20)
-                    Text(label)
-                        .font(index == active && spinning ? RQFont.rowTitle : RQFont.body)
-                        .foregroundStyle(index <= active ? Color.primary : BFColor.secondaryAdaptive)
+    private func stepRow(_ label: String, index: Int, active: Int) -> some View {
+        HStack(spacing: 10) {
+            ZStack {
+                if index < active {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(BFColor.primary)
+                } else if index == active {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: "circle").foregroundStyle(.tertiary)
                 }
             }
+            .frame(width: 22, height: 22)
+            Text(label)
+                .fontWeight(index == active ? .semibold : .regular)
+                .foregroundStyle(index <= active ? Color.primary : Color.secondary)
         }
         .accessibilityElement(children: .combine)
+        .accessibilityValue(index < active ? "Done" : index == active ? "In progress" : "Waiting")
     }
 
-    private static func clock(_ seconds: TimeInterval) -> String {
-        let total = max(0, Int(seconds))
-        return String(format: "%d:%02d", total / 60, total % 60)
+    /// Determinate while within the usual time, then indeterminate with "taking longer".
+    @ViewBuilder
+    private func progressBar(elapsed: TimeInterval, expected: TimeInterval, caption: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let fraction = A4HProgress.fraction(elapsed: elapsed, expected: expected) {
+                ProgressView(value: fraction).tint(BFColor.primary)
+            } else {
+                ProgressView().progressViewStyle(.linear).tint(BFColor.primary)
+            }
+            HStack {
+                Text("Elapsed \(A4HProgress.clock(elapsed))")
+                Spacer()
+                Text(elapsed >= expected ? "Taking longer than usual" : caption)
+            }
+            .font(.footnote.monospacedDigit())
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: Connection
+
+    private func connectionSection(_ session: A4HSession, host: String) -> some View {
+        Section {
+            LabeledContent("Host") {
+                HStack(spacing: 10) {
+                    Text(host).textSelection(.enabled)
+                    Button {
+                        UIPasteboard.general.string = host
+                        copied = true
+                    } label: {
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Copy Host")
+                    .task(id: copied) {
+                        guard copied else { return }
+                        try? await Task.sleep(for: .seconds(1.5))
+                        copied = false
+                    }
+                }
+            }
+            LabeledContent("SAP GUI", value: "Instance 00 (port 3200)")
+            LabeledContent("ADT") {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(verbatim: "http://\(host):50000")
+                    Text(verbatim: "https://\(host):50001")
+                }
+                .textSelection(.enabled)
+            }
+        } header: {
+            Text("Connection")
+        } footer: {
+            if !session.isReady {
+                Text("The address is known, but SAP is still starting. Connect once the status shows Ready.")
+            }
+        }
+    }
+
+    // MARK: Warm-up
+
+    private func warmSection(_ session: A4HSession) -> some View {
+        Section {
+            switch session.warmValue {
+            case .warming:
+                let elapsed = model.warmingSince.map { now.timeIntervalSince($0) } ?? 0
+                progressBar(elapsed: elapsed, expected: A4HProgress.warmingSeconds,
+                            caption: "About a minute")
+                    .accessibilityIdentifier("a4h.warmProgress")
+            case .warm:
+                Label("Warm. Your first connection will be fast.", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(BFColor.primary)
+            case .failed:
+                Label("The warm-up did not work. You can try again.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(BFColor.statusRedText)
+            default:
+                EmptyView()
+            }
+            if session.canWarm {
+                Button("Warm Up SAP") { Task { await model.warm() } }
+                    .disabled(model.isBusy)
+            }
+        } header: {
+            Text("SAP Warm-Up")
+        } footer: {
+            if session.warmValue == nil {
+                Text("SAP is slow on the very first login, up to a minute. Warm it up before you connect your tools.")
+            }
+        }
+    }
+
+    // MARK: Actions
+
+    @ViewBuilder
+    private func actionsSection(_ session: A4HSession) -> some View {
+        if session.isReady {
+            Section {
+                Button("Extend by 1 Hour") { Task { await model.extend() } }
+                    .disabled(model.isBusy)
+            }
+        }
+        if session.isActive {
+            Section {
+                Button(session.isStarting ? "Cancel Start" : "End Session", role: .destructive) { confirmEnd = true }
+                    .disabled(model.isBusy)
+            }
+        }
     }
 
     private static func ago(_ seconds: TimeInterval) -> String {
         let total = max(0, Int(seconds))
         return total < 5 ? "just now" : "\(total)s ago"
     }
+}
 
-    private func warmText(_ warm: A4HWarm?) -> String {
-        switch warm {
-        case .warming: return "Warming up, about a minute…"
-        case .warm: return "Warm. Your first connection will be fast."
-        case .failed: return "The warm-up did not work. You can try again."
-        case .unavailable: return ""
-        case nil: return "SAP is slow on the very first login (up to a minute). Warm it up before you connect your tools."
-        }
-    }
+// MARK: - Preview
+// A simulated session (about 25 s to ready, a 10 s warm-up), so the whole screen can be
+// exercised in the Xcode canvas with no backend.
 
-    private func actions(_ session: A4HSession) -> some View {
-        HStack(spacing: 10) {
-            if session.canStart {
-                Button("Start session") { Task { await model.start() } }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BFColor.primary)
-            }
-            if session.canWarm {
-                Button("Warm up SAP") { Task { await model.warm() } }.buttonStyle(.bordered)
-            }
-            if session.isReady {
-                Button("Extend by 1 hour") { Task { await model.extend() } }.buttonStyle(.bordered)
-            }
-            if session.isActive {
-                Button(session.isStarting ? "Cancel" : "End session") { confirmEnd = true }
-                    .buttonStyle(.bordered)
-            }
-        }
-        .disabled(model.isBusy)
-    }
-
-    private func row(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(RQFont.meta).foregroundStyle(BFColor.secondaryAdaptive)
-            Text(value).font(RQFont.body).textSelection(.enabled)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+#Preview("SAP Trial") {
+    NavigationStack {
+        A4HSessionScreen(model: A4HSessionViewModel(service: FixtureA4HService()), navigationControl: .none)
     }
 }

@@ -111,6 +111,28 @@ extension A4HSession {
     }
 }
 
+// MARK: - Progress estimates
+// The API reports steps, not percentages. Bars fill against the usual duration and stop
+// short of full, so a slow run reads as "taking longer than usual", never as finished.
+
+enum A4HProgress {
+    /// The usual time for a system to come up, and for the SAP warm-up.
+    static let startingSeconds: TimeInterval = 240
+    static let warmingSeconds: TimeInterval = 60
+
+    /// 0...0.95 of `expected`; nil once `elapsed` passes it (show an indeterminate bar).
+    static func fraction(elapsed: TimeInterval, expected: TimeInterval) -> Double? {
+        guard elapsed < expected else { return nil }
+        return min(0.95, max(0, elapsed / expected))
+    }
+
+    /// "1:05".
+    static func clock(_ seconds: TimeInterval) -> String {
+        let total = max(0, Int(seconds))
+        return "\(total / 60):" + (total % 60 < 10 ? "0" : "") + "\(total % 60)"
+    }
+}
+
 // MARK: - Errors
 
 /// The `{ "error": { code, message } }` reply, worded like web.
@@ -162,5 +184,79 @@ struct A4HService: A4HServicing {
         if let error = reply.error { throw A4HServiceError(code: error.code, message: error.message) }
         guard let session = reply.session else { throw A4HServiceError(code: "internal", message: nil) }
         return session
+    }
+}
+
+// MARK: - Simulated service (UI-only testing)
+// Walks a session through the real states on a short clock (about 25 s to ready, a 10 s
+// warm-up), so the whole screen can be exercised, with no backend, under
+// `-bf_requests_fixtures YES` or from the Xcode preview.
+
+actor FixtureA4HService: A4HServicing {
+    private let now: () -> Date
+    private var startedAt: Date?
+    private var warmedAt: Date?
+    private var deadline: Date?
+    private var ended = false
+
+    /// Seconds after Start at which each state begins.
+    static let vmRunningAt: TimeInterval = 6
+    static let waitingForSAPAt: TimeInterval = 12
+    static let readyAt: TimeInterval = 24
+    static let warmUpTakes: TimeInterval = 10
+
+    init(now: @escaping () -> Date = Date.init) {
+        self.now = now
+    }
+
+    func session() async throws -> A4HSession { snapshot() }
+
+    func start() async throws -> A4HSession {
+        startedAt = now()
+        warmedAt = nil
+        deadline = nil
+        ended = false
+        return snapshot()
+    }
+
+    func extend() async throws -> A4HSession {
+        guard let current = deadline else { throw A4HServiceError(code: "not_ready", message: nil) }
+        deadline = current.addingTimeInterval(3600)
+        return snapshot()
+    }
+
+    func warm() async throws -> A4HSession {
+        guard snapshot().isReady else { throw A4HServiceError(code: "not_ready", message: nil) }
+        warmedAt = now()
+        return snapshot()
+    }
+
+    func terminate() async throws -> A4HSession {
+        startedAt = nil
+        warmedAt = nil
+        deadline = nil
+        ended = true
+        return snapshot()
+    }
+
+    private func snapshot() -> A4HSession {
+        guard let startedAt else { return A4HSession(state: ended ? "terminated" : "none") }
+        let elapsed = now().timeIntervalSince(startedAt)
+        let state: String
+        switch elapsed {
+        case ..<Self.vmRunningAt: state = "provisioning_vm"
+        case ..<Self.waitingForSAPAt: state = "vm_running"
+        case ..<Self.readyAt: state = "waiting_for_sap"
+        default: state = "sap_running"
+        }
+        guard state == "sap_running" else { return A4HSession(state: state, publicIp: elapsed >= 3 ? "203.0.113.10" : nil) }
+        if deadline == nil { deadline = startedAt.addingTimeInterval(3 * 3600) }
+        var warm: String?
+        if let warmedAt {
+            warm = now().timeIntervalSince(warmedAt) < Self.warmUpTakes ? "warming" : "warm"
+        }
+        return A4HSession(
+            state: state, publicIp: "203.0.113.10",
+            deadline: deadline.map { ISO8601DateFormatter().string(from: $0) }, warm: warm)
     }
 }

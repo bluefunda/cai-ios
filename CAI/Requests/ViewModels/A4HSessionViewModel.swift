@@ -19,6 +19,8 @@ final class A4HSessionViewModel: ObservableObject {
     /// When the system began starting (when Start was tapped, or first seen starting), for
     /// the elapsed-time readout. nil when nothing is starting.
     @Published private(set) var startingSince: Date?
+    /// The same for the SAP warm-up (about a minute).
+    @Published private(set) var warmingSince: Date?
 
     static let connectionError = "Could not reach the service. Please check your connection and try again."
 
@@ -43,7 +45,11 @@ final class A4HSessionViewModel: ObservableObject {
         if session?.isStarting != true { startingSince = nil }
     }
     func extend() async { await act("Extending by one hour…") { try await service.extend() } }
-    func warm() async { await act("Warming up SAP…") { try await service.warm() } }
+    func warm() async {
+        warmingSince = Date()
+        await act("Warming up SAP…") { try await service.warm() }
+        if session?.warmValue != .warming { warmingSince = nil }
+    }
     func end() async { await act("Ending your session…") { try await service.terminate() } }
 
     /// Refreshes, then keeps asking at the session's own pace until cancelled or nothing
@@ -74,6 +80,11 @@ final class A4HSessionViewModel: ObservableObject {
                 if startingSince == nil { startingSince = Date() }
             } else {
                 startingSince = nil
+            }
+            if reply.isReady, reply.warmValue == .warming {
+                if warmingSince == nil { warmingSince = Date() }
+            } else {
+                warmingSince = nil
             }
         } catch let failure as A4HServiceError {
             error = failure.errorDescription
