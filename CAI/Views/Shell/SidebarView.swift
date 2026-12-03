@@ -122,7 +122,7 @@ struct SidebarView: View {
                 .foregroundStyle(.primary)
             Spacer()
             // In both spaces whenever Requests is available; opening an entry switches to Requests.
-            if workspace.isRequestsAvailable {
+            if SidebarLayout(workspace: workspace).showsSidebarBell(inDrawer: presentation.isDrawer) {
                 InboxBellButton(onOpenRequest: { id in
                     workspace.navigate(to: .requests(.requests))
                     requestsState.openRequest(id: id)

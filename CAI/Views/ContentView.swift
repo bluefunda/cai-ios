@@ -49,7 +49,7 @@ struct AppShell: View {
     @EnvironmentObject var chatManager: ChatManager
     @EnvironmentObject var iapManager: IAPManager
     @EnvironmentObject var workspace: WorkspaceStore
-    @EnvironmentObject var unreadPoller: UnreadCountPoller
+    @EnvironmentObject var inbox: InboxStore
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.requestsServices) private var requestsServices
@@ -57,6 +57,9 @@ struct AppShell: View {
     @State private var sidebarOpen = false
     /// Hides the iPhone bottom bar while the keyboard is up.
     @State private var keyboardVisible = false
+    /// The bottom bar's Notifications tab is selected: the inbox fills the screen in place of
+    /// the current destination.
+    @State private var showsInbox = false
     @State private var activeSheet: AppSheet?
     @State private var safariURL: URL?
     // .doubleColumn (not .automatic, and not .all — that's for 3-column
@@ -139,6 +142,7 @@ struct AppShell: View {
         .onReceive(PushCenter.shared.$pendingTarget.compactMap { $0 }) { target in
             PushCenter.shared.pendingTarget = nil
             guard workspace.isRequestsAvailable else { return }
+            showsInbox = false
             switch target {
             case .request(let id):
                 workspace.navigate(to: .requests(.requests))
@@ -259,8 +263,12 @@ struct AppShell: View {
     private var iPhoneLayout: some View {
         ZStack(alignment: .leading) {
             VStack(spacing: 0) {
-                topBar
-                content(navigationControl: .drawer(isOpen: $sidebarOpen))
+                if inboxShown {
+                    InboxListView(onOpen: openInboxItem)
+                } else {
+                    topBar
+                    content(navigationControl: .drawer(isOpen: $sidebarOpen))
+                }
             }
             // Assistant / Requests below the chat input, like ChatGPT and Claude (cai-ios#508).
             .safeAreaInset(edge: .bottom, spacing: 0) { bottomSpaceBar }
@@ -294,24 +302,45 @@ struct AppShell: View {
         }
     }
 
+    /// The inbox is only a tab while Requests is available; otherwise nothing keeps it open.
+    private var inboxShown: Bool {
+        showsInbox && SidebarLayout(workspace: workspace).bottomTabs.contains(.notifications)
+    }
+
     @ViewBuilder
     private var bottomSpaceBar: some View {
         let layout = SidebarLayout(workspace: workspace)
         if layout.showsBottomSpaceBar(isCompactWidth: !isRegular, keyboardVisible: keyboardVisible) {
             SpaceTabBar(
-                spaces: layout.spaces,
-                selection: layout.activeSpace,
-                // The Requests unread count, as the drawer's switcher showed it, but always
-                // visible now (and not on the space you're already in).
-                badges: layout.activeSpace == .requests
-                    ? [:] : [.requests: unreadPoller.counts?.totalUnreadMessages ?? 0]
-            ) { space in
-                guard space != workspace.activeSpace else { return }
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: BFMotion.normal)) {
-                    workspace.activeSpace = space
+                tabs: layout.bottomTabs,
+                selection: inboxShown ? .notifications : .space(layout.activeSpace),
+                // Unread notifications live on their own tab, so the Requests tab carries none.
+                badges: [.notifications: inbox.unreadCount]
+            ) { tab in
+                switch tab {
+                case .notifications:
+                    showsInbox = true
+                case .space(let space):
+                    showsInbox = false
+                    guard space != workspace.activeSpace else { return }
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: BFMotion.normal)) {
+                        workspace.activeSpace = space
+                    }
                 }
             }
             .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+
+    /// A tapped notification: a message opens its conversation, anything else its request.
+    private func openInboxItem(_ item: InboxItem) {
+        showsInbox = false
+        if let conversationId = item.conversationId, !conversationId.isEmpty {
+            workspace.navigate(to: .requests(.messages))
+            requestsState.openConversation(id: conversationId)
+        } else if let id = item.changeRequestId {
+            workspace.navigate(to: .requests(.requests))
+            requestsState.openRequest(id: String(id))
         }
     }
 

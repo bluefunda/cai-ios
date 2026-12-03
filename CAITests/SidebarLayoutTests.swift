@@ -93,6 +93,34 @@ final class SidebarLayoutTests: XCTestCase {
         XCTAssertFalse(personal.showsSidebarSpaceSwitcher(inDrawer: false))
     }
 
+    func test_bottomBar_hasNotificationsTab_onlyWithRequests() {
+        let member = SidebarLayout(workspace: makeStore(flag: true, organizations: ["acme"]))
+        XCTAssertEqual(member.bottomTabs, [.space(.assistant), .space(.requests), .notifications])
+
+        let personal = SidebarLayout(workspace: makeStore(flag: true, organizations: []))
+        XCTAssertEqual(personal.bottomTabs, [.space(.assistant)], "no Requests, no inbox")
+
+        let flagOff = SidebarLayout(workspace: makeStore(flag: false, organizations: ["trm"]))
+        XCTAssertFalse(flagOff.bottomTabs.contains(.notifications))
+    }
+
+    func test_notificationsBell_movesOutOfTheiPhoneDrawer() {
+        let member = SidebarLayout(workspace: makeStore(flag: true, organizations: ["trm"]))
+        XCTAssertFalse(member.showsSidebarBell(inDrawer: true), "the Notifications tab replaces it")
+        XCTAssertTrue(member.showsSidebarBell(inDrawer: false), "iPad / Mac sidebar keeps the bell")
+
+        let personal = SidebarLayout(workspace: makeStore(flag: true, organizations: []))
+        XCTAssertFalse(personal.showsSidebarBell(inDrawer: false))
+    }
+
+    func test_bottomTabs_haveStableIdentifiersAndIcons() {
+        XCTAssertEqual(BottomTab.space(.requests).accessibilityIdentifier, "bottombar.space.requests",
+                       "the screenshot UI test taps this")
+        XCTAssertEqual(BottomTab.notifications.accessibilityIdentifier, "bottombar.notifications")
+        XCTAssertEqual(BottomTab.notifications.icon, "bell")
+        XCTAssertEqual(BottomTab.notifications.title, "Notifications")
+    }
+
     func test_spacesHaveBottomBarIcons() {
         XCTAssertEqual(AppSpace.allCases.map(\.icon), ["sparkles", "doc.text"])
     }

@@ -1,23 +1,23 @@
 import SwiftUI
 
 // MARK: - Space Tab Bar
-// iPhone only: the Assistant / Requests switch as a bottom bar below the content (and so
-// below the chat input), like the ChatGPT and Claude apps (cai-ios#508). iPad and Mac keep
+// iPhone only: the Assistant / Requests switch, and Notifications, as a bottom bar below the
+// content (and so below the chat input), like the ChatGPT and Claude apps (cai-ios#508). iPad and Mac keep
 // the segmented SpaceSwitcher at the top of their persistent sidebar. The selected item
 // uses the structure colour (`secondaryAdaptive`), not the Happy Blue accent, which stays
 // reserved for tappable details (P13) — the same rule as SpaceSwitcher.
 
 struct SpaceTabBar: View {
-    let spaces: [AppSpace]
-    let selection: AppSpace
-    var badges: [AppSpace: Int] = [:]
-    let onSelect: (AppSpace) -> Void
+    let tabs: [BottomTab]
+    let selection: BottomTab
+    var badges: [BottomTab: Int] = [:]
+    let onSelect: (BottomTab) -> Void
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(spaces) { space in
-                SpaceTabItem(space: space, isSelected: space == selection, badge: badges[space] ?? 0) {
-                    onSelect(space)
+            ForEach(tabs) { tab in
+                SpaceTabItem(tab: tab, isSelected: tab == selection, badge: badges[tab] ?? 0) {
+                    onSelect(tab)
                 }
             }
         }
@@ -32,7 +32,7 @@ struct SpaceTabBar: View {
 }
 
 private struct SpaceTabItem: View {
-    let space: AppSpace
+    let tab: BottomTab
     let isSelected: Bool
     let badge: Int
     let action: () -> Void
@@ -40,7 +40,7 @@ private struct SpaceTabItem: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 3) {
-                Image(systemName: space.icon)
+                Image(systemName: tab.icon)
                     .font(.system(size: 20, weight: isSelected ? .semibold : .regular))
                     .frame(height: 24)
                     .overlay(alignment: .topTrailing) {
@@ -49,7 +49,7 @@ private struct SpaceTabItem: View {
                                 .offset(x: 14, y: -6)
                         }
                     }
-                Text(space.title)
+                Text(tab.title)
                     .font(.caption2.weight(isSelected ? .semibold : .regular))
                     .lineLimit(1)
             }
@@ -61,7 +61,7 @@ private struct SpaceTabItem: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityValue(badge > 0 ? "\(badge) unread" : "")
-        .accessibilityIdentifier("bottombar.space.\(space.rawValue)")
+        .accessibilityIdentifier(tab.accessibilityIdentifier)
     }
 }
 
