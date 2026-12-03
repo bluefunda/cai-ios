@@ -307,3 +307,19 @@ struct FixtureInboxService: InboxServicing {
     func markRead(id: String) async throws {}
     func markAllRead() async throws {}
 }
+
+/// A trial system that is up, so the screen can be exercised without a backend.
+struct FixtureA4HService: A4HServicing {
+    private static let ready = A4HSession(
+        state: "sap_running", publicIp: "203.0.113.10",
+        deadline: ISO8601DateFormatter().string(from: Date().addingTimeInterval(2 * 3600 + 41 * 60)),
+        warm: nil)
+
+    func session() async throws -> A4HSession { Self.ready }
+    func start() async throws -> A4HSession { Self.ready }
+    func extend() async throws -> A4HSession { Self.ready }
+    func warm() async throws -> A4HSession {
+        A4HSession(state: Self.ready.state, publicIp: Self.ready.publicIp, deadline: Self.ready.deadline, warm: "warm")
+    }
+    func terminate() async throws -> A4HSession { A4HSession(state: "none") }
+}

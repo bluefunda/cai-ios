@@ -51,6 +51,8 @@ enum AssistantDestination: String, CaseIterable, Identifiable {
 /// port; until then each shows a placeholder.
 enum RequestsDestination: String, CaseIterable, Identifiable {
     case messages, requests, projects, releases, teams, git
+    // SAP ABAP Trial (A4H): open to every Requests member, i.e. any organization.
+    case a4h
     // Every Requests user can create and edit templates (the backend checks sign-in only).
     case requestTemplates
     // Admin only (trm's web nav shows these under its admin section).
@@ -66,6 +68,7 @@ enum RequestsDestination: String, CaseIterable, Identifiable {
         case .releases: return "Releases"
         case .teams: return "Teams"
         case .git: return "Git"
+        case .a4h: return "SAP Trial"
         case .userManagement: return "User Management"
         case .requestTemplates: return "Request Templates"
         case .manageTeams: return "Manage Teams"
@@ -81,6 +84,7 @@ enum RequestsDestination: String, CaseIterable, Identifiable {
         case .releases: return "shippingbox"
         case .teams: return "person.2"
         case .git: return "arrow.triangle.branch"
+        case .a4h: return "server.rack"
         case .userManagement: return "person.badge.key"
         case .requestTemplates: return "doc.on.doc"
         case .manageTeams: return "person.3"
@@ -94,7 +98,7 @@ enum RequestsDestination: String, CaseIterable, Identifiable {
         switch self {
         case .releases: return "release-manager"
         case .userManagement, .manageTeams, .configurations: return "admin"
-        case .messages, .requests, .projects, .teams, .git, .requestTemplates: return nil
+        case .messages, .requests, .projects, .teams, .git, .a4h, .requestTemplates: return nil
         }
     }
 

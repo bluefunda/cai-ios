@@ -1,0 +1,71 @@
+import Foundation
+
+// MARK: - A4H Session View Model
+// One per signed-in user, owned by RequestsState so the session survives switching
+// destinations. Polling lives in `run()`, which the screen starts with `.task` and so
+// stops when the screen goes away.
+
+@MainActor
+final class A4HSessionViewModel: ObservableObject {
+    /// nil until the first reply, so the screen doesn't flash "No active session".
+    @Published private(set) var session: A4HSession?
+    @Published private(set) var error: String?
+    @Published private(set) var isBusy = false
+
+    static let connectionError = "Could not reach the service. Please check your connection and try again."
+
+    private let service: A4HServicing
+    private let sleep: (TimeInterval) async throws -> Void
+
+    init(
+        service: A4HServicing,
+        sleep: @escaping (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
+    ) {
+        self.service = service
+        self.sleep = sleep
+    }
+
+    func refresh() async {
+        await apply { try await service.session() }
+    }
+
+    func start() async { await act { try await service.start() } }
+    func extend() async { await act { try await service.extend() } }
+    func warm() async { await act { try await service.warm() } }
+    func end() async { await act { try await service.terminate() } }
+
+    /// Refreshes, then keeps asking at the session's own pace until cancelled or nothing
+    /// is in flight. A failed refresh keeps the last session, so polling carries on.
+    func run() async {
+        while !Task.isCancelled {
+            await refresh()
+            guard let delay = session?.pollDelay else { return }
+            do { try await sleep(delay) } catch { return }
+        }
+    }
+
+    private func act(_ action: () async throws -> A4HSession) async {
+        isBusy = true
+        await apply(action)
+        isBusy = false
+    }
+
+    private func apply(_ call: () async throws -> A4HSession) async {
+        do {
+            session = try await call()
+            error = nil
+        } catch let failure as A4HServiceError {
+            error = failure.errorDescription
+        } catch let failure as RequestsAPIError {
+            if case .networkError = failure {
+                error = Self.connectionError
+            } else {
+                error = failure.errorDescription
+            }
+        } catch is CancellationError {
+            // The screen went away mid-request; nothing to show.
+        } catch {
+            self.error = Self.connectionError
+        }
+    }
+}
