@@ -89,6 +89,16 @@ extension A4HSession {
         return nil
     }
 
+    /// What the screen says about the step in progress, so a wait never looks idle.
+    var stepDetail: String? {
+        switch stateValue {
+        case .provisioningVM: return "Creating the virtual machine."
+        case .vmRunning: return "The machine is up and booting."
+        case .waitingForSAP: return "SAP is starting. This is the slowest step."
+        default: return nil
+        }
+    }
+
     /// "2h 41m", "12m", or "ending soon" once the deadline has passed.
     func remainingText(now: Date = Date()) -> String? {
         guard let deadline = deadlineDate else { return nil }

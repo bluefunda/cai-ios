@@ -11,6 +11,14 @@ final class A4HSessionViewModel: ObservableObject {
     @Published private(set) var session: A4HSession?
     @Published private(set) var error: String?
     @Published private(set) var isBusy = false
+    /// What a tapped action is doing right now ("Starting your system…"), shown at once so
+    /// the screen never looks idle while the request is in flight.
+    @Published private(set) var busyLabel: String?
+    /// When the last reply arrived, so the screen can show polling is alive.
+    @Published private(set) var lastUpdated: Date?
+    /// When the system began starting (when Start was tapped, or first seen starting), for
+    /// the elapsed-time readout. nil when nothing is starting.
+    @Published private(set) var startingSince: Date?
 
     static let connectionError = "Could not reach the service. Please check your connection and try again."
 
@@ -29,10 +37,14 @@ final class A4HSessionViewModel: ObservableObject {
         await apply { try await service.session() }
     }
 
-    func start() async { await act { try await service.start() } }
-    func extend() async { await act { try await service.extend() } }
-    func warm() async { await act { try await service.warm() } }
-    func end() async { await act { try await service.terminate() } }
+    func start() async {
+        startingSince = Date()
+        await act("Starting your system…") { try await service.start() }
+        if session?.isStarting != true { startingSince = nil }
+    }
+    func extend() async { await act("Extending by one hour…") { try await service.extend() } }
+    func warm() async { await act("Warming up SAP…") { try await service.warm() } }
+    func end() async { await act("Ending your session…") { try await service.terminate() } }
 
     /// Refreshes, then keeps asking at the session's own pace until cancelled or nothing
     /// is in flight. A failed refresh keeps the last session, so polling carries on.
@@ -44,16 +56,25 @@ final class A4HSessionViewModel: ObservableObject {
         }
     }
 
-    private func act(_ action: () async throws -> A4HSession) async {
+    private func act(_ label: String, _ action: () async throws -> A4HSession) async {
         isBusy = true
+        busyLabel = label
         await apply(action)
         isBusy = false
+        busyLabel = nil
     }
 
     private func apply(_ call: () async throws -> A4HSession) async {
         do {
-            session = try await call()
+            let reply = try await call()
+            session = reply
             error = nil
+            lastUpdated = Date()
+            if reply.isStarting {
+                if startingSince == nil { startingSince = Date() }
+            } else {
+                startingSince = nil
+            }
         } catch let failure as A4HServiceError {
             error = failure.errorDescription
         } catch let failure as RequestsAPIError {

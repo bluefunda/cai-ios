@@ -94,6 +94,14 @@ final class A4HSessionStateTests: XCTestCase {
         XCTAssertNil(A4HSession(state: "sap_running").remainingText(now: now))
     }
 
+    func test_stepDetail_onlyWhileStarting() {
+        XCTAssertNotNil(A4HSession(state: "provisioning_vm").stepDetail)
+        XCTAssertNotNil(A4HSession(state: "vm_running").stepDetail)
+        XCTAssertNotNil(A4HSession(state: "waiting_for_sap").stepDetail)
+        XCTAssertNil(A4HSession(state: "sap_running").stepDetail)
+        XCTAssertNil(A4HSession(state: "none").stepDetail)
+    }
+
     func test_errorWording() {
         XCTAssertEqual(A4HServiceError(code: "no_session", message: "x").errorDescription,
                        "There is no running session.")
@@ -159,6 +167,37 @@ final class A4HSessionViewModelTests: XCTestCase {
         await model.refresh()
         XCTAssertEqual(model.error, A4HSessionViewModel.connectionError)
         XCTAssertNil(model.session)
+    }
+
+    func test_start_beginsTheElapsedClockAtOnce_andClearsItWhenNotStarting() async {
+        let service = StubA4HService()
+        let model = A4HSessionViewModel(service: service)
+        XCTAssertNil(model.startingSince)
+        XCTAssertNil(model.lastUpdated)
+
+        service.next = .success(A4HSession(state: "provisioning_vm"))
+        await model.start()
+        XCTAssertNotNil(model.startingSince, "clock runs while the system is starting")
+        XCTAssertNotNil(model.lastUpdated)
+        XCTAssertNil(model.busyLabel, "the in-flight label clears with the reply")
+
+        let first = model.startingSince
+        service.next = .success(A4HSession(state: "waiting_for_sap"))
+        await model.refresh()
+        XCTAssertEqual(model.startingSince, first, "the clock isn't restarted by later polls")
+
+        service.next = .success(A4HSession(state: "sap_running"))
+        await model.refresh()
+        XCTAssertNil(model.startingSince, "ready: no more elapsed readout")
+    }
+
+    func test_start_thatIsRefused_doesNotLeaveAClockRunning() async {
+        let service = StubA4HService()
+        let model = A4HSessionViewModel(service: service)
+        service.next = .failure(A4HServiceError(code: "internal", message: nil))
+        await model.start()
+        XCTAssertNil(model.startingSince)
+        XCTAssertNotNil(model.error)
     }
 
     func test_run_pollsAtTheSessionsPaceAndStopsWhenNothingIsInFlight() async {

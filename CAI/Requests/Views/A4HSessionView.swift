@@ -27,7 +27,7 @@ private struct A4HSessionScreen: View {
 
     @State private var confirmEnd = false
     @State private var now = Date()
-    private let clock = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
+    private let clock = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
         ScrollView {
@@ -79,8 +79,18 @@ private struct A4HSessionScreen: View {
             row("Status", session.stateLabel)
                 .accessibilityIdentifier("a4h.status")
 
-            if let step = session.activeStep {
-                steps(active: step)
+            if session.isStarting {
+                startingProgress(session)
+            } else if let step = session.activeStep {
+                steps(active: step, spinning: false)
+            }
+
+            if let label = model.busyLabel {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text(label).font(RQFont.body)
+                }
+                .accessibilityIdentifier("a4h.busy")
             }
 
             if session.isReady, let remaining = session.remainingText(now: now) {
@@ -114,22 +124,64 @@ private struct A4HSessionScreen: View {
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(BFColor.hairline))
     }
 
-    private func steps(active: Int) -> some View {
-        HStack(alignment: .top, spacing: 8) {
+    /// The wait: an animated bar, elapsed time against the usual four minutes, the current
+    /// step spelled out, and when the screen last heard back.
+    private func startingProgress(_ session: A4HSession) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ProgressView().progressViewStyle(.linear).tint(BFColor.primary)
+            HStack {
+                if let since = model.startingSince {
+                    Text("Elapsed \(Self.clock(now.timeIntervalSince(since))) · usually about 4 min")
+                }
+                Spacer()
+                if let updated = model.lastUpdated {
+                    Text("Updated \(Self.ago(now.timeIntervalSince(updated)))")
+                }
+            }
+            .font(RQFont.meta.monospacedDigit())
+            .foregroundStyle(BFColor.secondaryAdaptive)
+            .accessibilityIdentifier("a4h.elapsed")
+
+            steps(active: session.activeStep ?? 0, spinning: true)
+
+            if let detail = session.stepDetail {
+                Text(detail).font(RQFont.meta).foregroundStyle(BFColor.secondaryAdaptive)
+            }
+        }
+    }
+
+    /// Vertical so each step has room: a check when done, a spinner on the one in progress.
+    private func steps(active: Int, spinning: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
             ForEach(Array(A4HSession.steps.enumerated()), id: \.offset) { index, label in
-                VStack(spacing: 4) {
-                    Image(systemName: index < active ? "checkmark.circle.fill"
-                          : index == active ? "circle.dotted" : "circle")
-                        .foregroundStyle(index <= active ? BFColor.primary : BFColor.secondaryAdaptive)
+                HStack(spacing: 10) {
+                    ZStack {
+                        if index < active {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(BFColor.primary)
+                        } else if index == active && spinning {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: "circle").foregroundStyle(BFColor.secondaryAdaptive)
+                        }
+                    }
+                    .frame(width: 20, height: 20)
                     Text(label)
-                        .font(RQFont.meta)
-                        .multilineTextAlignment(.center)
+                        .font(index == active && spinning ? RQFont.rowTitle : RQFont.body)
                         .foregroundStyle(index <= active ? Color.primary : BFColor.secondaryAdaptive)
                 }
-                .frame(maxWidth: .infinity)
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private static func clock(_ seconds: TimeInterval) -> String {
+        let total = max(0, Int(seconds))
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
+    private static func ago(_ seconds: TimeInterval) -> String {
+        let total = max(0, Int(seconds))
+        return total < 5 ? "just now" : "\(total)s ago"
     }
 
     private func warmText(_ warm: A4HWarm?) -> String {
@@ -159,7 +211,6 @@ private struct A4HSessionScreen: View {
                 Button(session.isStarting ? "Cancel" : "End session") { confirmEnd = true }
                     .buttonStyle(.bordered)
             }
-            if model.isBusy { ProgressView() }
         }
         .disabled(model.isBusy)
     }
