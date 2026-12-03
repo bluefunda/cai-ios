@@ -129,6 +129,11 @@ final class RequestsScreenshotTests: CAIUITests {
         }
         // iPad and Mac: the feature rail lists Requests directly (cai-ios#510).
         let rail = app.descendants(matching: .any)["rail.requests.requests"].firstMatch
+        if !rail.waitForExistence(timeout: 2) {
+            // CI diagnostics: what the app actually shows when neither switch is found.
+            print("DIAG keyboards=\(app.keyboards.count) bottombar=\(app.descendants(matching: .any)["bottombar"].firstMatch.exists)")
+            print("DIAG hierarchy:\n\(app.debugDescription)")
+        }
         XCTAssertTrue(rail.waitForExistence(timeout: 10), "Requests missing from the rail — check the fixtures flags")
         rail.tap()
         sleep(1)
