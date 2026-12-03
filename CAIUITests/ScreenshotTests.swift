@@ -129,6 +129,11 @@ final class RequestsScreenshotTests: CAIUITests {
         }
         openSidebarIfNeeded()
         let requestsSpace = app.descendants(matching: .any)["sidebar.space.requests"].firstMatch
+        if !requestsSpace.waitForExistence(timeout: 2) {
+            // CI diagnostics: what the app actually shows when the Requests switch is missing.
+            print("DIAG keyboards=\(app.keyboards.count) bottombar=\(app.descendants(matching: .any)["bottombar"].firstMatch.exists)")
+            print("DIAG hierarchy:\n\(app.debugDescription)")
+        }
         XCTAssertTrue(requestsSpace.waitForExistence(timeout: 10), "Requests space missing — check the fixtures flags")
         requestsSpace.tap()
         sleep(1)
