@@ -32,8 +32,9 @@ struct AgentsListView: View {
         List {
             Section {
                 ForEach(chatManager.availableMCPServers) { server in
-                    if server.isKB {
-                        // Nothing to connect: included for everyone it's listed for.
+                    if server.isBuiltIn {
+                        // Built in (BlueFunda KB): nothing to connect, so a plain row
+                        // reading "Included" — not tappable, no chevron.
                         connectorRow(server, connected: false, included: true)
                     } else if server.isGitHub {
                         if chatManager.connectedGitHub {
