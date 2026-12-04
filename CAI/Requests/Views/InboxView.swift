@@ -1,72 +1,52 @@
 import SwiftUI
 
-// MARK: - Notifications bell
-// The bell in the sidebar header while in the Requests space: the unread badge, and on
-// tap the list — a popover on iPad and Mac, a sheet on iPhone (a popover's compact
-// adaptation). Opening a notification marks it read and opens its change request.
-
-struct InboxBellButton: View {
-    @EnvironmentObject var inbox: InboxStore
-    @State private var isOpen = false
-    /// Opens a change request by id; the caller also closes the drawer.
-    let onOpenRequest: (String) -> Void
-    /// Opens a conversation by id (a direct-message entry).
-    var onOpenConversation: (String) -> Void = { _ in }
-
-    var body: some View {
-        Button {
-            isOpen = true
-        } label: {
-            Image(systemName: "bell")
-                .font(.system(size: BFFont.toolbarIconPt - 2))
-                .foregroundStyle(BFColor.primary)
-                .overlay(alignment: .topTrailing) {
-                    if inbox.unreadCount > 0 {
-                        UnreadBadge(count: inbox.unreadCount)
-                            .offset(x: 10, y: -8)
-                    }
-                }
-                .padding(.horizontal, 6)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Notifications")
-        .accessibilityValue(inbox.unreadCount > 0 ? "\(inbox.unreadCount) unread" : "")
-        .accessibilityIdentifier("sidebar.notifications")
-        .popover(isPresented: $isOpen, arrowEdge: .bottom) {
-            InboxListView { item in
-                isOpen = false
-                // A message entry opens its conversation; anything else, its request.
-                if let conversationId = item.conversationId, !conversationId.isEmpty {
-                    onOpenConversation(conversationId)
-                } else if let id = item.changeRequestId {
-                    onOpenRequest(String(id))
-                }
-            }
-            .frame(minWidth: 340, idealWidth: 380, minHeight: 360, idealHeight: 480)
-        }
-    }
-}
+// MARK: - Notifications inbox
+// The list behind the Notifications item: a tab on iPhone (the bottom bar), and the context
+// column beside the feature rail on iPad and Mac. Opening a notification marks it read and
+// opens its change request or conversation.
 
 struct InboxListView: View {
     @EnvironmentObject var inbox: InboxStore
     @Environment(\.dismiss) private var dismiss
     let onOpen: (InboxItem) -> Void
+    /// In the iPad / Mac context column, which has no navigation bar: the title and
+    /// "Mark all read" sit in a header row instead.
+    var embedded = false
 
     var body: some View {
-        NavigationStack {
-            content
-                .navigationTitle("Notifications")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Mark all read") {
-                            Task { await inbox.markAllRead() }
-                        }
-                        .disabled(inbox.unreadCount == 0)
+        Group {
+            if embedded {
+                VStack(spacing: 0) {
+                    HStack {
+                        Text("Notifications").font(BFFont.sidebarHeader)
+                        Spacer()
+                        markAllReadButton
                     }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 20)
+                    .padding(.bottom, 10)
+                    content
                 }
+            } else {
+                NavigationStack {
+                    content
+                        .navigationTitle("Notifications")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) { markAllReadButton }
+                        }
+                }
+            }
         }
         .task { await inbox.load() }
+    }
+
+    private var markAllReadButton: some View {
+        Button("Mark all read") {
+            Task { await inbox.markAllRead() }
+        }
+        .disabled(inbox.unreadCount == 0)
+        .accessibilityIdentifier("inbox.markAllRead")
     }
 
     @ViewBuilder

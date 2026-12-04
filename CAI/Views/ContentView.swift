@@ -53,6 +53,7 @@ struct AppShell: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.requestsServices) private var requestsServices
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var sidebarOpen = false
     /// Hides the iPhone bottom bar while the keyboard is up.
@@ -90,6 +91,10 @@ struct AppShell: View {
 
     private var destination: SidebarDestination { workspace.currentDestination }
     private var isRegular: Bool { sizeClass == .regular }
+    /// The inbox is a list of its own, so it keeps the column too.
+    private var contextColumnWanted: Bool {
+        inboxShown || SidebarLayout.hasContextList(for: destination)
+    }
 
     var body: some View {
         Group {
@@ -104,8 +109,8 @@ struct AppShell: View {
             ShellKeyboardShortcuts(
                 destinations: layout.destinations,
                 spaces: layout.spaces,
-                onDestination: { workspace.navigate(to: $0) },
-                onSpace: { workspace.activeSpace = $0 },
+                onDestination: { showsInbox = false; workspace.navigate(to: $0) },
+                onSpace: { showsInbox = false; workspace.activeSpace = $0 },
                 onFocusSearch: focusSidebarSearch,
                 onRefresh: refreshAction
             )
@@ -118,6 +123,23 @@ struct AppShell: View {
                 currentUserId: authManager.currentUser?.id
             )
             requestChatLinks.setUser(authManager.currentUser?.id)
+        }
+        // Going anywhere else (Ask AI, a push, a shortcut) leaves the inbox.
+        .onChange(of: workspace.currentDestination) { _, _ in showsInbox = false }
+        // iPad / Mac: the context column only shows for features that have a list to put in it.
+        .onAppear { columnVisibility = contextColumnWanted ? .doubleColumn : .detailOnly }
+        .onChange(of: contextColumnWanted) { _, wanted in
+            columnVisibility = wanted ? .doubleColumn : .detailOnly
+        }
+        // The unread-conversations count behind the Messages badge: re-read every 10 s while
+        // Requests is available and the app is in the foreground (as on the web). Here, not
+        // in the sidebar, which may not be on screen (the iPad / Mac context column hides).
+        .task(id: workspace.isRequestsAvailable && scenePhase == .active) {
+            guard workspace.isRequestsAvailable && scenePhase == .active else { return }
+            while !Task.isCancelled {
+                await requestsState.refreshMessagesBadge()
+                try? await Task.sleep(for: .seconds(10))
+            }
         }
         .environment(\.isRequestsAvailable, workspace.isRequestsAvailable)
         .environment(\.requestChatLinks, workspace.isRequestsAvailable ? requestChatLinks : nil)
@@ -179,13 +201,52 @@ struct AppShell: View {
             onOpenSettings: { activeSheet = .settings },
             onOpenSubscription: { activeSheet = .subscription },
             onOpenURL: { safariURL = $0 },
-            onManageSystems: { showSystems = true }
+            onManageSystems: { showSystems = true },
+            showsInbox: inboxShown,
+            onOpenInboxItem: openInboxItem
         )
     }
 
     // MARK: - iPad: NavigationSplitView
 
     private var iPadLayout: some View {
+        // The rail sits outside the split view, so the split view keeps its two columns
+        // (a three-column one took the sidebar toggle away; see columnVisibility above).
+        HStack(spacing: 0) {
+            featureRail
+            splitView
+        }
+    }
+
+    private var featureRail: some View {
+        let layout = SidebarLayout(workspace: workspace)
+        return FeatureRail(
+            items: layout.railItems,
+            selection: inboxShown ? .notifications : .destination(destination),
+            badges: railBadges,
+            onSelect: { item in
+                switch item {
+                case .notifications:
+                    showsInbox = true
+                case .destination(let target):
+                    showsInbox = false
+                    workspace.navigate(to: target)
+                }
+            },
+            onOpenSettings: { activeSheet = .settings }
+        )
+    }
+
+    /// Unread counts on the rail: the inbox, and unread direct-message conversations.
+    private var railBadges: [RailItem: Int] {
+        var badges: [RailItem: Int] = [.notifications: inbox.unreadCount]
+        if workspace.isRequestsAvailable {
+            badges[.destination(.requests(.messages))] = requestsState.unreadConversations
+        }
+        return badges
+    }
+
+    private var splitView: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             sidebar(.split(columnVisibility: $columnVisibility))
                 #if targetEnvironment(macCatalyst)

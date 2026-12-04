@@ -2,10 +2,10 @@ import SwiftUI
 
 // MARK: - Space Tab Bar
 // iPhone only: the Assistant / Requests switch, and Notifications, as a bottom bar below the
-// content (and so below the chat input), like the ChatGPT and Claude apps (cai-ios#508). iPad and Mac keep
-// the segmented SpaceSwitcher at the top of their persistent sidebar. The selected item
+// content (and so below the chat input), like the ChatGPT and Claude apps (cai-ios#508).
+// iPad and Mac use the feature rail instead (FeatureRail, cai-ios#510). The selected item
 // uses the structure colour (`secondaryAdaptive`), not the Happy Blue accent, which stays
-// reserved for tappable details (P13) — the same rule as SpaceSwitcher.
+// reserved for tappable details (P13) — the same rule as FeatureRail.
 
 struct SpaceTabBar: View {
     let tabs: [BottomTab]
