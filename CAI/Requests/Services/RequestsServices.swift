@@ -23,6 +23,7 @@ struct RequestsServices {
     let adminService: AdminServicing
     let githubService: GitHubServicing
     let deviceService: DeviceServicing
+    let a4hService: A4HServicing
 
     init(authManager: AuthManager, useFixtures: Bool = BFFeatureFlags.requestsFixtures) {
         if useFixtures {
@@ -42,6 +43,7 @@ struct RequestsServices {
             adminService = FixtureAdminService()
             githubService = FixtureGitHubService()
             deviceService = FixtureDeviceService()
+            a4hService = FixtureA4HService()
             return
         }
 
@@ -71,6 +73,7 @@ struct RequestsServices {
         adminService = AdminService(client: client)
         githubService = GitHubService(client: client)
         deviceService = DeviceService(client: client)
+        a4hService = A4HService(client: client)
     }
 }
 

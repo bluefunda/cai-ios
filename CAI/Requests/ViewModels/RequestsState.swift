@@ -27,6 +27,7 @@ final class RequestsState: ObservableObject {
     @Published private(set) var projects: ProjectsListViewModel?
     @Published private(set) var releases: ReleasesListViewModel?
     @Published private(set) var teams: TeamsListViewModel?
+    @Published private(set) var a4h: A4HSessionViewModel?
     @Published private(set) var messages: MessagesListViewModel?
 
     /// The Requests destination's NavigationStack path (change request ids).
@@ -76,6 +77,7 @@ final class RequestsState: ObservableObject {
             projects = nil
             releases = nil
             teams = nil
+            a4h = nil
             messages = nil
             return
         }
@@ -89,6 +91,7 @@ final class RequestsState: ObservableObject {
             service: services.releaseService, changeRequestService: services.changeRequestService,
             currentUserId: currentUserId)
         teams = TeamsListViewModel(service: services.teamService)
+        a4h = A4HSessionViewModel(service: services.a4hService)
         messages = MessagesListViewModel(service: services.messagesService, currentUserId: currentUserId,
                                          attachmentService: services.attachmentService)
     }
@@ -189,6 +192,7 @@ final class RequestsState: ObservableObject {
         case .releases: await releases?.load()
         case .teams: await teams?.load(forceRefresh: true)
         case .messages: await messages?.load()
+        case .a4h: await a4h?.refresh()
         // These screens own their state and reload on pull-to-refresh.
         case .git, .userManagement, .requestTemplates, .manageTeams, .configurations: break
         }
