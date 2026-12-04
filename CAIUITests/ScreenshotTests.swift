@@ -114,12 +114,21 @@ final class RequestsScreenshotTests: CAIUITests {
     @MainActor
     private func openRequestsList() {
         let bottomBar = app.descendants(matching: .any)["bottombar.space.requests"].firstMatch
-        // The bar hides while the keyboard is up, and chat focuses its composer at launch:
-        // put the keyboard away first. iPhone has no Hide keyboard key, so drag it down.
-        if !bottomBar.waitForExistence(timeout: 3), app.keyboards.count > 0 {
+        // The bar hides while a keyboard is up, and chat focuses its composer at launch. The
+        // simulator may report no software keyboard (hardware keyboard attached) while the app
+        // still treats the composer as focused, so don't rely on `keyboards`: if the bar isn't
+        // there, take focus away by opening and closing the drawer (opening it resigns the
+        // composer), then look again.
+        if !bottomBar.waitForExistence(timeout: 5) {
+            print("DIAG bar missing at launch: keyboards=\(app.keyboards.count) container=\(app.descendants(matching: .any)["bottombar"].firstMatch.exists)")
             dismissKeyboardIfNeeded()
-            if app.keyboards.count > 0 {
-                app.staticTexts["How can I help you today?"].firstMatch.swipeDown()
+            let hamburger = app.buttons["hamburgerButton"]
+            if hamburger.waitForExistence(timeout: 5) {
+                hamburger.tap()
+                sleep(1)
+                // Tap the dimmed area to close the drawer.
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
+                sleep(1)
             }
         }
         if bottomBar.waitForExistence(timeout: 10) {
