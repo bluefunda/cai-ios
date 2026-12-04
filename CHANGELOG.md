@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.33.0](https://github.com/bluefunda/cai-ios/compare/v2.32.0...v2.33.0) (2026-12-04)
+
+
+### Features
+
+* **requests:** assignee, simpler create form, search, filters, share; tap outside hides the keyboard ([6320565](https://github.com/bluefunda/cai-ios/commit/6320565ca661add61e046d16fcadfff92c2fbb65))
+* **requests:** assignee, simpler create form, search, filters, share; tap outside hides the keyboard ([ad8f53c](https://github.com/bluefunda/cai-ios/commit/ad8f53cb51f89398395f365ec81a5307ec5d8bdc))
+* **requests:** hide Request Templates everywhere ([37bbda8](https://github.com/bluefunda/cai-ios/commit/37bbda8220774cabc955e8ba286e9c22dc3b088d))
+
 ## [2.32.0](https://github.com/bluefunda/cai-ios/compare/v2.31.0...v2.32.0) (2026-12-04)
 
 
