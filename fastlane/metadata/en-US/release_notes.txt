@@ -1,2 +1,7 @@
 New in this release:
-• Archive and unarchive a project
+• Show BlueFunda KB as Included for trm members with a bluefunda.com email ([#476](https://github.com/bluefunda/cai-ios/issues/476))
+• Assistant / Requests bottom bar on iPhone, below the chat input ([#509](https://github.com/bluefunda/cai-ios/issues/509))
+• Feature rail + context list navigation on iPad and Mac ([#511](https://github.com/bluefunda/cai-ios/issues/511))
+• SAP ABAP Trial (A4H) session under Requests ([#506](https://github.com/bluefunda/cai-ios/issues/506))
+
+Plus bug fixes and performance improvements.
