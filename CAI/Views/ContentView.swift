@@ -390,6 +390,8 @@ struct AppShell: View {
             TeamsListView(state: requestsState, navigationControl: navigationControl)
         case .requests(.git):
             GitReposView(state: requestsState, navigationControl: navigationControl)
+        case .requests(.a4h):
+            A4HSessionView(state: requestsState, navigationControl: navigationControl)
         case .requests(.userManagement):
             UserManagementView(state: requestsState, navigationControl: navigationControl)
         case .requests(.requestTemplates):
