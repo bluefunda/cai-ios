@@ -65,10 +65,9 @@ final class SidebarLayoutTests: XCTestCase {
         let layout = SidebarLayout(workspace: store)
         XCTAssertEqual(layout.activeSpace, .requests)
         // No `release-manager` or `admin` role: everything but Releases and the admin pages;
-        // SAP Trial and Request Templates are for everyone.
+        // SAP Trial is for everyone. Request Templates is hidden for now.
         XCTAssertEqual(layout.destinations, [.requests(.messages), .requests(.requests), .requests(.projects),
-                                             .requests(.teams), .requests(.git), .requests(.a4h),
-                                             .requests(.requestTemplates)])
+                                             .requests(.teams), .requests(.git), .requests(.a4h)])
         XCTAssertEqual(store.currentDestination, .requests(.projects))
     }
 
@@ -104,8 +103,26 @@ final class SidebarLayoutTests: XCTestCase {
             .notifications,
             .destination(.requests(.messages)), .destination(.requests(.requests)),
             .destination(.requests(.projects)), .destination(.requests(.teams)),
-            .destination(.requests(.git)), .destination(.requests(.a4h)), .destination(.requests(.requestTemplates))
+            .destination(.requests(.git)), .destination(.requests(.a4h))
         ])
+    }
+
+    /// Request Templates is hidden for now, for every role: not listed, not reachable by
+    /// navigation, and a stored last destination falls back to Requests.
+    func test_requestTemplates_isHiddenEverywhere() {
+        let roles = ["admin", "release-manager"]
+        XCTAssertFalse(RequestsDestination.available(roles: roles).contains(.requestTemplates))
+        let store = makeStore(flag: true, organizations: ["trm"], requestsRoles: roles)
+        let layout = SidebarLayout(workspace: store)
+        XCTAssertFalse(layout.railItems.contains(.destination(.requests(.requestTemplates))))
+
+        store.navigate(to: .requests(.projects))
+        store.navigate(to: .requests(.requestTemplates))
+        XCTAssertEqual(store.currentDestination, .requests(.projects), "navigation to it is refused")
+
+        store.setLastDestination(RequestsDestination.requestTemplates.rawValue, for: .requests)
+        XCTAssertEqual(store.requestsDestination, .requests, "a stored Templates falls back")
+        XCTAssertFalse(SidebarLayout(workspace: store).destinations.contains(.requests(.requestTemplates)))
     }
 
     func test_rail_followsRoles_andIsAssistantOnlyForPersonalAccounts() {
@@ -165,12 +182,12 @@ final class SidebarLayoutTests: XCTestCase {
         XCTAssertEqual(manager.currentDestination, .requests(.releases))
         XCTAssertFalse(SidebarLayout(workspace: manager).destinations.contains(.requests(.configurations)))
 
-        // Admins get the admin destinations; both roles get everything.
+        // Admins get the admin destinations; both roles get everything that isn't hidden.
         let admin = makeStore(flag: true, organizations: ["trm"], requestsRoles: ["admin", "release-manager"])
         admin.navigate(to: .requests(.configurations))
         XCTAssertEqual(admin.currentDestination, .requests(.configurations))
         XCTAssertEqual(SidebarLayout(workspace: admin).destinations,
-                       RequestsDestination.allCases.map { .requests($0) })
+                       RequestsDestination.allCases.filter { !RequestsDestination.hidden.contains($0) }.map { .requests($0) })
 
         // Losing the role drops the remembered destination back to Requests.
         manager.update(requestsRoles: [])
