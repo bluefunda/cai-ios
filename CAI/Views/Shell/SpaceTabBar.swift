@@ -68,11 +68,17 @@ private struct SpaceTabItem: View {
 // MARK: - Keyboard visibility
 
 extension View {
-    /// Keeps `isVisible` true while the software keyboard is up. The bottom bar uses it to
-    /// get out of the way, so the chat input sits directly above the keyboard.
+    /// Keeps `isVisible` true while a software keyboard is on screen. The bottom bar uses it
+    /// to get out of the way, so the chat input sits directly above the keyboard. Judged by the
+    /// keyboard's frame, not by the show / hide notifications alone: with a hardware keyboard
+    /// attached (the simulator's default) the field is focused and `keyboardWillShow` still
+    /// fires, for a shortcut bar only a few dozen points tall that takes no room from the bar.
     func trackingKeyboard(_ isVisible: Binding<Bool>) -> some View {
-        onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-            isVisible.wrappedValue = true
+        onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            let frame = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue ?? .zero
+            let screen = (note.object as? UIScreen)?.bounds ?? frame
+            // A software keyboard is 200+ pt tall and reaches well up the screen.
+            isVisible.wrappedValue = frame.height > 120 && frame.minY < screen.maxY
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             isVisible.wrappedValue = false
