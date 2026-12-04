@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The create form (NewChangeRequestView), prefilled: Request, Project, Classification and
-/// each stage's owner. The stages themselves are fixed once created; only who owns each
+/// The create form (NewChangeRequestView), prefilled: Request, Project, Classification
+/// (with the assignee) and each stage's owner. The stages themselves are fixed once created; only who owns each
 /// stage changes (trm-backend-go's update applies a stage's owner and nothing
 /// else). Status and Archive are separate, lightweight actions on the detail screen itself
 /// (see ChangeRequestDetailView), matching the web.
@@ -19,6 +19,7 @@ struct EditChangeRequestView: View {
     @State private var selectedRequestTypeId: String?
     @State private var selectedSeverityId: String?
     @State private var selectedOwnerId: String?
+    @State private var selectedAssigneeId: String?
     @State private var selectedProjectId: String?
     /// Stage order → owner id; a stage missing here is unassigned.
     @State private var stageOwners: [Int: String]
@@ -40,6 +41,7 @@ struct EditChangeRequestView: View {
         _requestName = State(initialValue: changeRequest.title)
         _description = State(initialValue: changeRequest.description ?? "")
         _selectedOwnerId = State(initialValue: changeRequest.requestedByUserId)
+        _selectedAssigneeId = State(initialValue: changeRequest.assignedToUserId)
         _selectedProjectId = State(initialValue: changeRequest.projectId)
         _stageOwners = State(initialValue: Self.owners(of: changeRequest))
     }
@@ -103,6 +105,8 @@ struct EditChangeRequestView: View {
                             Text(user.name).tag(String?.some(user.id))
                         }
                     }
+                    AssigneePicker(selection: $selectedAssigneeId, users: users,
+                                   currentName: changeRequest.assignedToName)
                 }
 
                 if !changeRequest.stages.isEmpty {
@@ -209,7 +213,9 @@ struct EditChangeRequestView: View {
                 // Sent only when the project changed (as on the web).
                 projectId: changed(selectedProjectId, from: changeRequest.projectId),
                 // Sent only when an owner changed, so a plain edit logs no stage activity.
-                stageOwners: stageOwners == Self.owners(of: changeRequest) ? nil : stageOwners
+                stageOwners: stageOwners == Self.owners(of: changeRequest) ? nil : stageOwners,
+                // Sent only when it changed: the new assignee, or null to unassign.
+                assignedTo: AssigneeChange.from(changeRequest.assignedToUserId, to: selectedAssigneeId)
             )
             isSaving = false
             dismiss()

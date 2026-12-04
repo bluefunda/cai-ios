@@ -581,6 +581,65 @@ extension RequestsAPIModelsTests {
         XCTAssertFalse(cr.canEdit(userId: nil, roles: []))
     }
 
+    func testDecodesAssignedToAndResolvesItsProfile() throws {
+        let json = Data("""
+        {"combinedResponse": [
+            {"changeRequest": {"id": 9, "shortDescription": "Fix", "requestedBy": "u-1", "assignedTo": "u-2"}},
+            {"changeRequest": {"id": 10, "shortDescription": "Other", "assignedTo": null}},
+            {"changeRequest": {"id": 11, "shortDescription": "Older"}}
+        ],
+        "userProfile": {"u-2": {"name": "Ann Lee", "profileImage": "https://x/ann.png"}}}
+        """.utf8)
+        let response = try RequestsAPIClient.makeDecoder().decode(ChangeRequestListResponse.self, from: json)
+        XCTAssertEqual(response.combinedResponse.map(\.assignedToUserId), ["u-2", nil, nil])
+
+        let assigned = ChangeRequestService.resolveNames(in: response, projects: [])[0]
+        XCTAssertEqual(assigned.assignedToName, "Ann Lee")
+        XCTAssertEqual(assigned.assignedToAvatarURL, "https://x/ann.png")
+    }
+
+    func testUpdatePayloadSendsTheAssigneeOnlyWhenItChanged() throws {
+        func body(_ change: AssigneeChange?) throws -> [String: Any] {
+            let payload = ChangeRequestUpdatePayload(id: "7", createdBy: "u", updatedBy: "u", assignedTo: change)
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any])
+        }
+        XCTAssertEqual(try body(.assign("u-2"))["assignedTo"] as? String, "u-2")
+        let cleared = try body(.unassign)
+        XCTAssertTrue(cleared.keys.contains("assignedTo"))
+        XCTAssertTrue(cleared["assignedTo"] is NSNull, "null unassigns")
+        XCTAssertFalse(try body(nil).keys.contains("assignedTo"), "left out, the assignee stays as it is")
+
+        XCTAssertNil(AssigneeChange.from("u-1", to: "u-1"))
+        XCTAssertNil(AssigneeChange.from(nil, to: nil))
+        XCTAssertEqual(AssigneeChange.from(nil, to: "u-2"), .assign("u-2"))
+        XCTAssertEqual(AssigneeChange.from("u-1", to: nil), .unassign)
+    }
+
+    func testCreatePayloadSendsTheAssigneeAndNoTemplate() throws {
+        var payload = NewChangeRequestPayload(
+            shortDescription: "Fix", description: "d", projectId: 28, requestType: "rt", severity: "sv",
+            requestedBy: "u-1", createdBy: "u-1", ticketUrl: "")
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any])
+        XCTAssertNil(json["assignedTo"])
+        XCTAssertTrue(json["template"] is NSNull)
+        XCTAssertEqual((json["stage"] as? [Any])?.count, 0)
+
+        payload.assignedTo = "u-2"
+        json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any])
+        XCTAssertEqual(json["assignedTo"] as? String, "u-2")
+    }
+
+    func testWebURLForSharing() {
+        XCTAssertEqual(ChangeRequest.webURL(id: "1030", realm: "individual")?.absoluteString,
+                       "https://ai.bluefunda.com/individual/requests/requests/1030")
+        XCTAssertEqual(ChangeRequest.webURL(id: "7", realm: "trm")?.absoluteString,
+                       "https://ai.bluefunda.com/trm/requests/requests/7")
+        XCTAssertEqual(ChangeRequest.webURL(id: "7", realm: "a/b")?.absoluteString,
+                       "https://ai.bluefunda.com/a%2Fb/requests/requests/7", "one path segment each")
+        XCTAssertNil(ChangeRequest.webURL(id: "7", realm: " "))
+        XCTAssertNil(ChangeRequest.webURL(id: "", realm: "individual"))
+    }
+
     func testUpdatePayloadSendsAChangedProjectAsANumber() throws {
         let payload = ChangeRequestUpdatePayload(id: "7", createdBy: "u", updatedBy: "u", projectId: "12")
         let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any]

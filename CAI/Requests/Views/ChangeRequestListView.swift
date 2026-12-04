@@ -44,6 +44,7 @@ private struct ChangeRequestListScreen: View {
                 secondaryRowLeading: { ArchiveTogglePicker(model: model) },
                 secondaryRowTrailing: { EmptyView() }
             )
+            ActiveFilterChipRow(model: model)
             ChangeRequestListBody(model: model, viewMode: effectiveViewMode, showsProject: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -133,8 +134,9 @@ struct ChangeRequestListBody: View {
             RequestsErrorCard(message: RequestsErrorCard.message(for: error, subject: "requests")) {
                 Task { await model.load() }
             }
-        } else if model.filteredChangeRequests.isEmpty {
-            emptyState
+        } else if let empty = model.emptyState {
+            // The board too: an empty result shows this, not a row of empty columns.
+            emptyState(empty)
         } else if viewMode == .list {
             List {
                 if let error = model.error {
@@ -178,10 +180,21 @@ struct ChangeRequestListBody: View {
     }
 
     @ViewBuilder
-    private var emptyState: some View {
-        if !model.searchText.isEmpty {
+    private func emptyState(_ state: ChangeRequestEmptyState) -> some View {
+        switch state {
+        case .searchAll:
+            ContentUnavailableView {
+                Label("No results in your filtered requests", systemImage: "magnifyingglass")
+            } description: {
+                Text("Nothing matching \u{201C}\(model.searchText.trimmingCharacters(in: .whitespaces))\u{201D} with these filters.")
+            } actions: {
+                Button("Search all requests") { model.searchAllRequests() }
+                    .bfPointerHover()
+                    .accessibilityIdentifier("requests.list.searchAll")
+            }
+        case .noSearchResults:
             ContentUnavailableView.search(text: model.searchText)
-        } else {
+        case .noFilterMatches:
             ContentUnavailableView {
                 Label("No requests match these filters", systemImage: "doc.text")
             } actions: {
@@ -275,6 +288,52 @@ struct InlineNoticeBanner: View {
             .bfPointerHover()
         }
         .padding(.vertical, 6)
+    }
+}
+
+// MARK: - Active Filter Chips
+
+/// Each active Owner / Assignee / Priority / Type filter as a chip with ✕, then Clear all.
+/// Nothing when no such filter is on.
+struct ActiveFilterChipRow: View {
+    @ObservedObject var model: ChangeRequestListViewModel
+
+    var body: some View {
+        let chips = model.activeFilterChips
+        if !chips.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: BFSpacing._2) {
+                    ForEach(chips) { chip in
+                        Button {
+                            model.removeFilter(chip.field)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(chip.label)
+                                    .lineLimit(1)
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 9, weight: .semibold))
+                            }
+                            .font(RQFont.meta)
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, BFSpacing._3)
+                            .padding(.vertical, 6)
+                            .background(BFColor.surfaceCard, in: Capsule())
+                            .overlay(Capsule().strokeBorder(BFColor.hairline, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Remove filter \(chip.label)")
+                        .bfPointerHover()
+                    }
+                    Button("Clear all") { model.clearAllFilters() }
+                        .font(RQFont.meta.weight(.semibold))
+                        .buttonStyle(.borderless)
+                        .bfPointerHover()
+                        .accessibilityIdentifier("requests.filters.clearAll")
+                }
+                .padding(.horizontal, BFSpacing._4)
+                .padding(.vertical, BFSpacing._2)
+            }
+        }
     }
 }
 
@@ -374,6 +433,11 @@ struct ChangeRequestRow: View {
                     avatarURLString: changeRequest.createdByAvatarURL,
                     showsName: false
                 )
+                if changeRequest.assignedToUserId != nil {
+                    AssigneeBadge(name: changeRequest.assignedToName,
+                                  avatarURLString: changeRequest.assignedToAvatarURL)
+                        .layoutPriority(-1)
+                }
                 if let date = changeRequest.submittedAt {
                     Text(date.formatted(.relative(presentation: .named)))
                         .font(RQFont.meta)

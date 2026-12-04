@@ -219,7 +219,8 @@ final class ChangeRequestDetailViewModel: ObservableObject {
         requestedBy: String?,
         ticketUrl: String?,
         projectId: String? = nil,
-        stageOwners: [Int: String]? = nil
+        stageOwners: [Int: String]? = nil,
+        assignedTo: AssigneeChange? = nil
     ) async {
         await performUpdate(ChangeRequestUpdatePayload(
             id: changeRequestId,
@@ -232,7 +233,8 @@ final class ChangeRequestDetailViewModel: ObservableObject {
             requestedBy: requestedBy,
             ticketUrl: ticketUrl,
             projectId: projectId,
-            stage: stageOwners.map(stagesWithOwners)
+            stage: stageOwners.map(stagesWithOwners),
+            assignedTo: assignedTo
         ))
     }
 

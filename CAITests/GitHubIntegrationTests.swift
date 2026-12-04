@@ -720,7 +720,8 @@ final class GitHubViewModelTests: XCTestCase {
             sources: NewRequestFormSources(templates: { templates }),
             currentUserId: "u-1",
             githubService: service,
-            onGitHubIssueNotice: notice
+            onGitHubIssueNotice: notice,
+            offersTemplates: true
         )
     }
 
