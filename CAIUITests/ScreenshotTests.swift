@@ -120,7 +120,6 @@ final class RequestsScreenshotTests: CAIUITests {
         // there, take focus away by opening and closing the drawer (opening it resigns the
         // composer), then look again.
         if !bottomBar.waitForExistence(timeout: 5) {
-            print("DIAG bar missing at launch: keyboards=\(app.keyboards.count) container=\(app.descendants(matching: .any)["bottombar"].firstMatch.exists)")
             dismissKeyboardIfNeeded()
             let hamburger = app.buttons["hamburgerButton"]
             if hamburger.waitForExistence(timeout: 5) {
@@ -134,6 +133,15 @@ final class RequestsScreenshotTests: CAIUITests {
         if bottomBar.waitForExistence(timeout: 10) {
             bottomBar.tap()
             sleep(1)
+            // The Requests space reopens on the destination it was last left on, and an
+            // earlier test in the same simulator may have left it elsewhere: go to the
+            // Requests list through the drawer if it isn't showing.
+            if !app.descendants(matching: .any)["requests.crRow.32"].firstMatch.waitForExistence(timeout: 4) {
+                openSidebarIfNeeded()
+                let requestsRow = app.descendants(matching: .any)["sidebar.destination.requests"].firstMatch
+                if requestsRow.waitForExistence(timeout: 5), requestsRow.isHittable { requestsRow.tap() }
+                closeSidebarIfNeeded()
+            }
             return
         }
         // iPad and Mac: the feature rail lists Requests directly (cai-ios#510).
