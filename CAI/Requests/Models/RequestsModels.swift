@@ -121,6 +121,9 @@ struct ChangeRequest: Identifiable {
     var currentStageOwnerName: String? = nil  // envelope `stage[0].user.name`
     var templateKind: String? = nil   // envelope `templateData.kind` — "tech" requests get the
                                        // GitHub tab (trm's isTechChangeRequest)
+    var assignedToUserId: String? = nil   // changeRequest.assignedTo — a user id or null; name and
+    var assignedToName: String? = nil     // avatar from the top-level userProfile, as for the
+    var assignedToAvatarURL: String? = nil  // requester (see ChangeRequestService.resolveNames)
 
     /// The web offers Edit and Delete only at the first stage (changeRequestDetail.js). A
     /// request with no stages (created without a template) has nothing to be past.
@@ -145,6 +148,18 @@ struct ChangeRequest: Identifiable {
     }
 
     static func == (lhs: ChangeRequest, rhs: ChangeRequest) -> Bool { lhs.id == rhs.id }
+
+    /// The request's page on the web, for Share:
+    /// `https://ai.bluefunda.com/<realm>/requests/requests/<id>`. nil without a realm or id.
+    static func webURL(id: String, realm: String, base: String = AppConfig.webBaseURL) -> URL? {
+        let realm = realm.trimmingCharacters(in: .whitespaces)
+        let segment = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))
+        guard !realm.isEmpty, !id.isEmpty,
+              let realmSegment = realm.addingPercentEncoding(withAllowedCharacters: segment),
+              let idSegment = id.addingPercentEncoding(withAllowedCharacters: segment)
+        else { return nil }
+        return URL(string: "\(base)/\(realmSegment)/requests/requests/\(idSegment)")
+    }
 }
 
 /// One step of a request's lifecycle (trm-backend-go `Stage`, changeRequest.go).
@@ -242,7 +257,7 @@ extension ChangeRequest: Decodable {
     }
     private enum CoreKeys: String, CodingKey {
         case id, description, shortDescription, status, requestedBy, projectId, platform, createdAt
-        case stage, totalStages, stageStatus, archive, ticketUrl
+        case stage, totalStages, stageStatus, archive, ticketUrl, assignedTo
     }
     private enum LabelKeys: String, CodingKey {
         case type
@@ -283,6 +298,9 @@ extension ChangeRequest: Decodable {
             ?? currentStage.flatMap { $0.description.isEmpty ? nil : $0.description }
         isArchived = (try? core.decodeIfPresent(Bool.self, forKey: .archive)) ?? false
         ticketUrl = (try? core.decodeIfPresent(String.self, forKey: .ticketUrl)) ?? nil
+        // A uuid.NullUUID, like a stage's owner: a plain string, or null when unassigned.
+        assignedToUserId = ((try? core.decodeIfPresent(String.self, forKey: .assignedTo)) ?? nil)
+            .flatMap { $0.isEmpty ? nil : $0 }
 
         if let severityContainer = try? envelope.nestedContainer(keyedBy: LabelKeys.self, forKey: .severityData) {
             severity = (try? severityContainer.decodeIfPresent(String.self, forKey: .type)) ?? nil
@@ -1002,6 +1020,8 @@ struct NewChangeRequestPayload: Encodable {
     /// A template id, or nil for a request without stages.
     var template: String?
     var stage: [Stage] = []
+    /// Who the request is assigned to (a user id); left out when nobody is.
+    var assignedTo: String?
     /// The optional request number; the backend refuses one already in use.
     var requestId = ""
     var deploymentBranches = [DeploymentBranch(system: "qa"), DeploymentBranch(system: "prd")]
@@ -1017,7 +1037,7 @@ struct NewChangeRequestPayload: Encodable {
     private enum CodingKeys: String, CodingKey {
         case shortDescription, description, projectId, requestType, severity, requestedBy, createdBy
         case updatedBy, ticketUrl, archive, platform, template, stage, requestId, deploymentBranches, repo
-        case sapSourceSystemId, qualityCheck
+        case sapSourceSystemId, qualityCheck, assignedTo
     }
 
     func encode(to encoder: Encoder) throws {
@@ -1040,6 +1060,7 @@ struct NewChangeRequestPayload: Encodable {
         try c.encode(repo, forKey: .repo)
         try c.encodeIfPresent(sapSourceSystemId, forKey: .sapSourceSystemId)
         try c.encode(qualityCheck, forKey: .qualityCheck)
+        try c.encodeIfPresent(assignedTo, forKey: .assignedTo)
     }
 }
 
@@ -1095,12 +1116,15 @@ struct ChangeRequestUpdatePayload: Encodable {
     var archive: Bool?
     /// Every stage, sent only when an owner changed.
     var stage: [Stage]?
+    /// Sent only when the assignee changed: a user id, or null to unassign. Leaving the key
+    /// out keeps the current assignee (trm-backend-go reads its absence as no change).
+    var assignedTo: AssigneeChange?
     let createdBy: String
     let updatedBy: String
 
     private enum CodingKeys: String, CodingKey {
         case id, shortDescription, description, requestType, severity, requestedBy, ticketUrl, projectId
-        case status, archive, stage
+        case status, archive, stage, assignedTo
         case createdBy = "CreatedBy"
         case updatedBy = "UpdatedBy"
     }
@@ -1120,7 +1144,8 @@ struct ChangeRequestUpdatePayload: Encodable {
         projectId: String? = nil,
         status: String? = nil,
         archive: Bool? = nil,
-        stage: [Stage]? = nil
+        stage: [Stage]? = nil,
+        assignedTo: AssigneeChange? = nil
     ) {
         self.id = id
         self.createdBy = createdBy
@@ -1135,6 +1160,7 @@ struct ChangeRequestUpdatePayload: Encodable {
         self.status = status
         self.archive = archive
         self.stage = stage
+        self.assignedTo = assignedTo
     }
 
     func encode(to encoder: Encoder) throws {
@@ -1160,6 +1186,23 @@ struct ChangeRequestUpdatePayload: Encodable {
         try container.encodeIfPresent(status, forKey: .status)
         try container.encodeIfPresent(archive, forKey: .archive)
         try container.encodeIfPresent(stage, forKey: .stage)
+        switch assignedTo {
+        case .assign(let userId): try container.encode(userId, forKey: .assignedTo)
+        case .unassign: try container.encodeNil(forKey: .assignedTo)
+        case nil: break
+        }
+    }
+}
+
+/// An edit to a request's assignee: someone, or nobody (`"assignedTo": null`).
+enum AssigneeChange: Equatable {
+    case assign(String)
+    case unassign
+
+    /// The change from `original` to `new`, or nil when they're the same.
+    static func from(_ original: String?, to new: String?) -> AssigneeChange? {
+        guard new != original else { return nil }
+        return new.map { .assign($0) } ?? .unassign
     }
 }
 

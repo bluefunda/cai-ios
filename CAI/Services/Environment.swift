@@ -44,6 +44,10 @@ enum AppConfig {
         return "https://api.bluefunda.com/requests"
     }
 
+    /// The cai web app. Its pages sit under the Keycloak realm, as
+    /// `<webBaseURL>/<realm>/…` (the web reads the realm from the path's first segment).
+    static let webBaseURL = "https://ai.bluefunda.com"
+
     /// The cai web's start page for Connect GitHub: it notes the app, then opens
     /// GitHub's install page; once connected, the web's callback page returns to
     /// cai://oauth/github-app/done.

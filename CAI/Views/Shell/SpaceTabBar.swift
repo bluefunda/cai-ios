@@ -85,3 +85,125 @@ extension View {
         }
     }
 }
+
+#if !targetEnvironment(macCatalyst)
+// MARK: - Tap outside to hide the keyboard
+
+/// Hides the keyboard on a tap anywhere outside the text input while `isEnabled` (the chat
+/// input is focused): the message list, the greeting, the composer's chrome, the bottom
+/// bar — as ChatGPT and Claude do. A tap recognizer on the window that never cancels or
+/// delays touches, so the button, link or message action under the finger still gets its
+/// first tap; long presses and text selection aren't taps, so they're untouched.
+/// iOS/iPadOS only: Mac Catalyst has no soft keyboard.
+struct KeyboardDismissTapInstaller: UIViewRepresentable {
+    var isEnabled: Bool
+    let dismiss: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> InstallerView {
+        let view = InstallerView()
+        view.isUserInteractionEnabled = false
+        view.coordinator = context.coordinator
+        return view
+    }
+
+    func updateUIView(_ view: InstallerView, context: Context) {
+        context.coordinator.isEnabled = isEnabled
+        context.coordinator.dismiss = dismiss
+    }
+
+    static func dismantleUIView(_ view: InstallerView, coordinator: Coordinator) {
+        coordinator.detach()
+    }
+
+    /// Moves the recognizer to whichever window this view lands in.
+    final class InstallerView: UIView {
+        weak var coordinator: Coordinator?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            coordinator?.attach(to: window)
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var isEnabled = false
+        var dismiss: () -> Void = {}
+
+        private lazy var recognizer: UITapGestureRecognizer = {
+            let recognizer = UITapGestureRecognizer(target: self, action: #selector(tapped))
+            recognizer.cancelsTouchesInView = false
+            recognizer.delaysTouchesBegan = false
+            recognizer.delaysTouchesEnded = false
+            recognizer.delegate = self
+            return recognizer
+        }()
+
+        func attach(to window: UIWindow?) {
+            recognizer.view?.removeGestureRecognizer(recognizer)
+            window?.addGestureRecognizer(recognizer)
+        }
+
+        func detach() {
+            recognizer.view?.removeGestureRecognizer(recognizer)
+        }
+
+        @objc private func tapped() {
+            if isEnabled { dismiss() }
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard isEnabled else { return false }
+            let regions = KeyboardDismissTap.excludedRegions()
+            return KeyboardDismissTap.shouldDismiss(forTapOn: touch.view, at: touch.location(in: nil), excluding: regions)
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            true
+        }
+    }
+}
+
+/// Marks a text input's whole tappable frame (padding included) as part of the input, so
+/// a tap there focuses it rather than hiding the keyboard. Put it in the field's background.
+struct KeyboardDismissTapExclusion: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        KeyboardDismissTap.register(view)
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {}
+}
+
+enum KeyboardDismissTap {
+    @MainActor private static let markers = NSHashTable<UIView>.weakObjects()
+
+    @MainActor static func register(_ view: UIView) {
+        markers.add(view)
+    }
+
+    /// The marked input frames on screen, in window coordinates.
+    @MainActor static func excludedRegions() -> [CGRect] {
+        markers.allObjects.compactMap { $0.window == nil ? nil : $0.convert($0.bounds, to: nil) }
+    }
+
+    /// Whether a tap on `view` at `point` (window coordinates) should hide the keyboard:
+    /// anything but a text input — an editable text view or a text field, something inside
+    /// one, or a marked input frame. Selectable message text isn't an input, so a tap there
+    /// counts as outside.
+    @MainActor static func shouldDismiss(forTapOn view: UIView?, at point: CGPoint, excluding regions: [CGRect] = []) -> Bool {
+        if regions.contains(where: { $0.contains(point) }) { return false }
+        var current = view
+        while let candidate = current {
+            if candidate is UITextField { return false }
+            if let textView = candidate as? UITextView, textView.isEditable { return false }
+            current = candidate.superview
+        }
+        return true
+    }
+}
+#endif

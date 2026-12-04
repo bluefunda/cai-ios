@@ -119,6 +119,17 @@ private struct DetailBody: View {
                             .accessibilityIdentifier("requests.detail.askAI")
                         }
                     }
+                    // The request's web link, for anyone in the organization to open.
+                    if let url = state.services.flatMap({ ChangeRequest.webURL(id: cr.id, realm: $0.realm()) }) {
+                        ToolbarItem(placement: .primaryAction) {
+                            ShareLink(item: url, subject: Text(cr.requestNumber), message: Text(cr.title)) {
+                                Label("Share", systemImage: "square.and.arrow.up")
+                            }
+                            .help("Share a link to this request")
+                            .bfPointerHover()
+                            .accessibilityIdentifier("requests.detail.share")
+                        }
+                    }
                     ToolbarItem(placement: .primaryAction) {
                         moreMenu(cr)
                     }
@@ -453,6 +464,17 @@ private struct DetailsTab: View {
                     }
                     field("Requested by") {
                         OwnerBadge(name: changeRequest.createdByName, avatarURLString: changeRequest.createdByAvatarURL)
+                    }
+                    field("Assigned to") {
+                        if changeRequest.assignedToUserId != nil {
+                            HStack(spacing: 4) {
+                                RQAvatar(urlString: changeRequest.assignedToAvatarURL, size: 18)
+                                valueText(changeRequest.assignedToName.flatMap { $0.isBlank ? nil : $0 } ?? "Unknown")
+                            }
+                            .accessibilityElement(children: .combine)
+                        } else {
+                            Text("Unassigned").font(RQFont.body).foregroundStyle(.secondary)
+                        }
                     }
                     if let date = changeRequest.submittedAt {
                         field("Submitted") {

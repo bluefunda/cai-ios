@@ -233,3 +233,37 @@ final class SidebarLayoutTests: XCTestCase {
         XCTAssertEqual(ShellKeyboardShortcuts.key(forIndex: 8), "9")
     }
 }
+
+#if !targetEnvironment(macCatalyst)
+// MARK: - Tap Outside Hides the Keyboard
+
+@MainActor
+final class KeyboardDismissTapTests: XCTestCase {
+    func testTapOnATextInputKeepsTheKeyboard() {
+        XCTAssertFalse(KeyboardDismissTap.shouldDismiss(forTapOn: UITextField(), at: .zero))
+        let editable = UITextView()
+        XCTAssertFalse(KeyboardDismissTap.shouldDismiss(forTapOn: editable, at: .zero))
+        let inside = UIView()
+        editable.addSubview(inside)
+        XCTAssertFalse(KeyboardDismissTap.shouldDismiss(forTapOn: inside, at: .zero), "something inside the input")
+    }
+
+    func testTapElsewhereHidesTheKeyboard() {
+        XCTAssertTrue(KeyboardDismissTap.shouldDismiss(forTapOn: UIView(), at: .zero))
+        XCTAssertTrue(KeyboardDismissTap.shouldDismiss(forTapOn: nil, at: .zero))
+        XCTAssertTrue(KeyboardDismissTap.shouldDismiss(forTapOn: UIButton(), at: .zero), "the button still gets the tap too")
+        let messageText = UITextView()
+        messageText.isEditable = false
+        XCTAssertTrue(KeyboardDismissTap.shouldDismiss(forTapOn: messageText, at: .zero),
+                      "selectable message text isn't an input")
+    }
+
+    func testTapInAMarkedInputFrameKeepsTheKeyboard() {
+        let composer = CGRect(x: 0, y: 500, width: 300, height: 44)
+        XCTAssertFalse(KeyboardDismissTap.shouldDismiss(forTapOn: UIView(), at: CGPoint(x: 280, y: 520),
+                                                        excluding: [composer]), "the field's padding")
+        XCTAssertTrue(KeyboardDismissTap.shouldDismiss(forTapOn: UIView(), at: CGPoint(x: 280, y: 300),
+                                                       excluding: [composer]))
+    }
+}
+#endif

@@ -146,18 +146,22 @@ struct ChangeRequestService: ChangeRequestServicing {
         )
     }
 
-    /// `requestedBy` is a user id and `projectId` is a project id; display data for both
+    /// `requestedBy` (and `assignedTo`) is a user id and `projectId` is a project id; display data for both
     /// live in sibling data — a top-level `userProfile` dict on this same response (name +
     /// avatar), and, for `projectId`, a wholly separate `/rest/trm/v1/projects` fetch — not on
     /// the item itself. Resolved here after decoding rather than inside ChangeRequest's own
     /// Decodable init, which has no visibility into either.
-    private static func resolveNames(in response: ChangeRequestListResponse, projects: [RQProject]) -> [ChangeRequest] {
+    static func resolveNames(in response: ChangeRequestListResponse, projects: [RQProject]) -> [ChangeRequest] {
         let projectNames = Dictionary(uniqueKeysWithValues: projects.map { ($0.id, $0.name) })
         return response.combinedResponse.map { cr in
             var cr = cr
             if let userId = cr.requestedByUserId, let profile = response.userProfile?[userId] {
                 cr.createdByName = profile.name
                 cr.createdByAvatarURL = profile.profileImage
+            }
+            if let userId = cr.assignedToUserId, let profile = response.userProfile?[userId] {
+                cr.assignedToName = profile.name
+                cr.assignedToAvatarURL = profile.profileImage
             }
             if let projectId = cr.projectId, let name = projectNames[projectId] {
                 cr.projectName = name
