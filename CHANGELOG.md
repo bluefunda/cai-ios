@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.32.0](https://github.com/bluefunda/cai-ios/compare/v2.31.0...v2.32.0) (2026-12-04)
+
+
+### Features
+
+* **agents:** show BlueFunda KB as Included for trm members with a bluefunda.com email ([#476](https://github.com/bluefunda/cai-ios/issues/476)) ([8f98e68](https://github.com/bluefunda/cai-ios/commit/8f98e682c07cbb82929c01a4bdf76d227bb4abe5))
+* **ios:** Assistant / Requests bottom bar on iPhone, below the chat input ([#509](https://github.com/bluefunda/cai-ios/issues/509)) ([39e6cd2](https://github.com/bluefunda/cai-ios/commit/39e6cd27bec65168d5fb9a8b42c350371c57f951))
+* **ios:** feature rail + context list navigation on iPad and Mac ([#511](https://github.com/bluefunda/cai-ios/issues/511)) ([0883ca6](https://github.com/bluefunda/cai-ios/commit/0883ca6624e78cc8d92409a0689499035e8dceff))
+* **requests:** SAP ABAP Trial (A4H) session under Requests ([#506](https://github.com/bluefunda/cai-ios/issues/506)) ([d6c3ce6](https://github.com/bluefunda/cai-ios/commit/d6c3ce64f9285fb11d0f50d349644e4603f4e5bd))
+
+
+### Bug Fixes
+
+* **ios:** remove the duplicate MCPServer.isKB that broke the build on main ([#513](https://github.com/bluefunda/cai-ios/issues/513)) ([63ccdb0](https://github.com/bluefunda/cai-ios/commit/63ccdb0a59d38eba1fcb1ec82ad0a32fba732f1a))
+
 ## [2.31.0](https://github.com/bluefunda/cai-ios/compare/v2.30.0...v2.31.0) (2026-11-27)
 
 
