@@ -1,2 +1,3 @@
 New in this release:
-• Archive and unarchive a project
+• Assignee, simpler create form, search, filters, share; tap outside hides the keyboard
+• Hide Request Templates everywhere
