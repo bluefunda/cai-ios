@@ -104,7 +104,7 @@ final class SidebarLayoutTests: XCTestCase {
             .notifications,
             .destination(.requests(.messages)), .destination(.requests(.requests)),
             .destination(.requests(.projects)), .destination(.requests(.teams)),
-            .destination(.requests(.git)), .destination(.requests(.requestTemplates))
+            .destination(.requests(.git)), .destination(.requests(.a4h)), .destination(.requests(.requestTemplates))
         ])
     }
 
