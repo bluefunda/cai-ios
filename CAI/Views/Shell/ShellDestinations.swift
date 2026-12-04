@@ -259,6 +259,17 @@ struct SidebarLayout: Equatable {
         spaces.map { .space($0) } + (spaces.contains(.requests) ? [.notifications] : [])
     }
 
+    /// Whether the iPad / Mac context column has anything to list for `destination`: chat
+    /// history for Chats, systems for Code, filters and recents for Requests. Every other
+    /// feature (Files, Agents, Messages, Projects, Releases, Teams, Git, Templates, Users,
+    /// Team admin, Config) is a full page of its own, so the column is hidden for it.
+    static func hasContextList(for destination: SidebarDestination) -> Bool {
+        switch destination {
+        case .assistant(.chats), .assistant(.code), .requests(.requests): return true
+        case .assistant, .requests: return false
+        }
+    }
+
     /// Everything the iPad / Mac feature rail lists, in order: the Assistant features, then
     /// (when Requests is available) Notifications and the Requests features this user's roles
     /// allow. Not tied to the active space: the rail shows them all at once.

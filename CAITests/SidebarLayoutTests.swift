@@ -84,6 +84,17 @@ final class SidebarLayoutTests: XCTestCase {
                        "one space: nothing to switch")
     }
 
+    func test_contextList_onlyForChatsCodeAndRequests() {
+        XCTAssertTrue(SidebarLayout.hasContextList(for: .assistant(.chats)))
+        XCTAssertTrue(SidebarLayout.hasContextList(for: .assistant(.code)))
+        XCTAssertTrue(SidebarLayout.hasContextList(for: .requests(.requests)))
+        XCTAssertFalse(SidebarLayout.hasContextList(for: .assistant(.files)))
+        XCTAssertFalse(SidebarLayout.hasContextList(for: .assistant(.agents)))
+        for destination in RequestsDestination.allCases where destination != .requests {
+            XCTAssertFalse(SidebarLayout.hasContextList(for: .requests(destination)), "\(destination)")
+        }
+    }
+
     func test_rail_listsEveryFeature_forAnOrganizationMember() {
         let member = SidebarLayout(workspace: makeStore(flag: true, organizations: ["acme"]))
         // No release-manager or admin role: Releases and the admin pages are left out.

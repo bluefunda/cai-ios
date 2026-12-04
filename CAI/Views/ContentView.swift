@@ -91,6 +91,10 @@ struct AppShell: View {
 
     private var destination: SidebarDestination { workspace.currentDestination }
     private var isRegular: Bool { sizeClass == .regular }
+    /// The inbox is a list of its own, so it keeps the column too.
+    private var contextColumnWanted: Bool {
+        inboxShown || SidebarLayout.hasContextList(for: destination)
+    }
 
     var body: some View {
         Group {
@@ -122,6 +126,11 @@ struct AppShell: View {
         }
         // Going anywhere else (Ask AI, a push, a shortcut) leaves the inbox.
         .onChange(of: workspace.currentDestination) { _, _ in showsInbox = false }
+        // iPad / Mac: the context column only shows for features that have a list to put in it.
+        .onAppear { columnVisibility = contextColumnWanted ? .doubleColumn : .detailOnly }
+        .onChange(of: contextColumnWanted) { _, wanted in
+            columnVisibility = wanted ? .doubleColumn : .detailOnly
+        }
         // The unread-conversations count behind the Messages badge: re-read every 10 s while
         // Requests is available and the app is in the foreground (as on the web). Here, not
         // in the sidebar, which may not be on screen (the iPad / Mac context column hides).
