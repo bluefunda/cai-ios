@@ -229,7 +229,7 @@ final class ChatManagerMCPTests: XCTestCase {
     func test_kb_isRecognisedByServerName() {
         XCTAssertTrue(kb.isKB)
         XCTAssertTrue(kb.isBuiltIn)
-        XCTAssertEqual(kb.connectorIconName, "books.vertical")
+        XCTAssertEqual(kb.connectorIconName, "book")
 
         let lookalike = MCPServer(
             id: "x", name: "other-mcp", url: "http://x/mcp", description: nil, label: "BlueFunda KB"

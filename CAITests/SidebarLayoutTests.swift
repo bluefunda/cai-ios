@@ -65,10 +65,26 @@ final class SidebarLayoutTests: XCTestCase {
         let layout = SidebarLayout(workspace: store)
         XCTAssertEqual(layout.activeSpace, .requests)
         // No `release-manager` or `admin` role: everything but Releases and the admin pages;
-        // Request Templates is for everyone.
+        // SAP Trial and Request Templates are for everyone.
         XCTAssertEqual(layout.destinations, [.requests(.messages), .requests(.requests), .requests(.projects),
-                                             .requests(.teams), .requests(.git), .requests(.requestTemplates)])
+                                             .requests(.teams), .requests(.git), .requests(.a4h),
+                                             .requests(.requestTemplates)])
         XCTAssertEqual(store.currentDestination, .requests(.projects))
+    }
+
+    func test_sapTrial_forAnyOrganizationMember_neverForPersonalOnly() {
+        // Same entitlement as the Requests space: any organization, not just `trm`.
+        for orgs in [["trm"], ["acme"]] {
+            let store = makeStore(flag: true, organizations: orgs)
+            store.navigate(to: .requests(.a4h))
+            XCTAssertEqual(store.currentDestination, .requests(.a4h), "\(orgs) member")
+        }
+        for (flag, orgs) in [(false, ["trm"]), (true, [String]())] {
+            let store = makeStore(flag: flag, organizations: orgs)
+            store.navigate(to: .requests(.a4h))
+            XCTAssertEqual(store.currentDestination, .assistant(.chats), "flag \(flag), orgs \(orgs)")
+            XCTAssertFalse(SidebarLayout(workspace: store).destinations.contains(.requests(.a4h)))
+        }
     }
 
     func test_releases_onlyForReleaseManagers() {

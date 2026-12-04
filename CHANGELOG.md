@@ -1,5 +1,62 @@
 # Changelog
 
+## [2.31.0](https://github.com/bluefunda/cai-ios/compare/v2.30.0...v2.31.0) (2026-11-27)
+
+
+### Features
+
+* **projects:** archive and unarchive a project ([9122646](https://github.com/bluefunda/cai-ios/commit/912264687734c2bd07e946227fbd748187870af2))
+* **projects:** archive and unarchive a project ([7f15cff](https://github.com/bluefunda/cai-ios/commit/7f15cff4b8f18bfd6ad1898f850f98eb87d19db3))
+
+## [2.30.0](https://github.com/bluefunda/cai-ios/compare/v2.29.0...v2.30.0) (2026-11-27)
+
+
+### Features
+
+* **agents:** BlueFunda KB is included, not Connect ([4310a40](https://github.com/bluefunda/cai-ios/commit/4310a406804c0d6cb73708654a2d622e772b137f))
+* **agents:** BlueFunda KB is included, not Connect ([fae986b](https://github.com/bluefunda/cai-ios/commit/fae986b2b6948223ec4742ee052c740cf9274127))
+
+## [2.29.0](https://github.com/bluefunda/cai-ios/compare/v2.28.1...v2.29.0) (2026-11-26)
+
+
+### Features
+
+* **settings:** profile photo in the Account card, Notifications tab with Save ([b34a60f](https://github.com/bluefunda/cai-ios/commit/b34a60f96bb365f9bc543f5e0cc340e5a1db6d38))
+* **settings:** profile photo in the Account card, Notifications tab with Save ([22abbb1](https://github.com/bluefunda/cai-ios/commit/22abbb1bf12d8408c6a844de3b9ba1fa7ed59779))
+
+## [2.28.1](https://github.com/bluefunda/cai-ios/compare/v2.28.0...v2.28.1) (2026-11-25)
+
+
+### Bug Fixes
+
+* **push:** give Firebase the APNs token type explicitly ([f259cd0](https://github.com/bluefunda/cai-ios/commit/f259cd0403c17be01a7199469313be0a98185ac0))
+* **push:** Mac counts as present only when frontmost and in use ([14a4d56](https://github.com/bluefunda/cai-ios/commit/14a4d56994381b5358a26dd344c928f47d0e28d1))
+* **push:** Mac counts as present only when frontmost and in use ([3b63480](https://github.com/bluefunda/cai-ios/commit/3b63480dc4c992e0562bc7eba92bbd1a03f9b04a))
+
+## [2.28.0](https://github.com/bluefunda/cai-ios/compare/v2.27.0...v2.28.0) (2026-11-24)
+
+
+### Features
+
+* **push:** read on one device, cleared on the others; presence from the app ([9570197](https://github.com/bluefunda/cai-ios/commit/9570197c011c1d4f261201571a8ac4a104420ff7))
+* **push:** read on one device, cleared on the others; presence from the app ([031ab9b](https://github.com/bluefunda/cai-ios/commit/031ab9b0317adaea36de78719012527ec67589e3))
+
+## [2.27.0](https://github.com/bluefunda/cai-ios/compare/v2.26.0...v2.27.0) (2026-11-24)
+
+
+### Features
+
+* **shell:** notifications bell in the Assistant space too ([e89f754](https://github.com/bluefunda/cai-ios/commit/e89f7543170f29d47862df1dcd3d63b0e65cd3b0))
+* **shell:** notifications bell in the Assistant space too ([e667075](https://github.com/bluefunda/cai-ios/commit/e6670754983f6d3c78f4a10260d17a507f28dd17))
+
+## [2.26.0](https://github.com/bluefunda/cai-ios/compare/v2.25.1...v2.26.0) (2026-11-23)
+
+
+### Features
+
+* **push:** push notifications on iPhone, iPad and Mac ([c831f18](https://github.com/bluefunda/cai-ios/commit/c831f18ee700762462468597252137689d0ef470))
+* **push:** push notifications on iPhone, iPad and Mac ([a3d77bb](https://github.com/bluefunda/cai-ios/commit/a3d77bbc510bdadebefa6a566de0e55d5e8ccd22))
+
 ## [2.25.1](https://github.com/bluefunda/cai-ios/compare/v2.25.0...v2.25.1) (2026-11-21)
 
 
