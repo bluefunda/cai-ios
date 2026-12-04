@@ -209,3 +209,31 @@ struct ChangeRequestWorkflowService: ChangeRequestWorkflowServicing {
         id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id
     }
 }
+
+// MARK: - Assignee and share link
+
+/// An edit to a request's assignee: someone, or nobody (`"assignedTo": null`).
+enum AssigneeChange: Equatable {
+    case assign(String)
+    case unassign
+
+    /// The change from `original` to `new`, or nil when they're the same.
+    static func from(_ original: String?, to new: String?) -> AssigneeChange? {
+        guard new != original else { return nil }
+        return new.map { .assign($0) } ?? .unassign
+    }
+}
+
+extension ChangeRequest {
+    /// The request's page on the web, for Share:
+    /// `https://ai.bluefunda.com/<realm>/requests/requests/<id>`. nil without a realm or id.
+    static func webURL(id: String, realm: String, base: String = AppConfig.webBaseURL) -> URL? {
+        let realm = realm.trimmingCharacters(in: .whitespaces)
+        let segment = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))
+        guard !realm.isEmpty, !id.isEmpty,
+              let realmSegment = realm.addingPercentEncoding(withAllowedCharacters: segment),
+              let idSegment = id.addingPercentEncoding(withAllowedCharacters: segment)
+        else { return nil }
+        return URL(string: "\(base)/\(realmSegment)/requests/requests/\(idSegment)")
+    }
+}

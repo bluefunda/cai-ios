@@ -503,6 +503,11 @@ final class RequestsViewModelTests: XCTestCase {
         XCTAssertEqual(services.workflowLoads, loads)
     }
 
+}
+
+// The New request tests, apart so the class body stays within SwiftLint's
+// type_body_length (as the parity tests below).
+extension RequestsViewModelTests {
     // MARK: New request
 
     private func makeNewRequest(lockedProjectId: String? = nil) -> NewChangeRequestViewModel {
