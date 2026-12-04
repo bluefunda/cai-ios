@@ -142,6 +142,39 @@ enum SidebarDestination: Hashable, Identifiable {
     }
 }
 
+// MARK: - Bottom Bar Tabs
+
+/// One item of the iPhone bottom bar. Spaces switch what the app shows; Notifications is the
+/// Requests inbox, shown full screen (cai-ios#508).
+enum BottomTab: Hashable, Identifiable {
+    case space(AppSpace)
+    case notifications
+
+    var id: String {
+        switch self {
+        case .space(let space): return "space.\(space.rawValue)"
+        case .notifications: return "notifications"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .space(let space): return space.title
+        case .notifications: return "Notifications"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .space(let space): return space.icon
+        case .notifications: return "bell"
+        }
+    }
+
+    /// `bottombar.space.requests`, `bottombar.notifications`.
+    var accessibilityIdentifier: String { "bottombar.\(id)" }
+}
+
 // MARK: - Sidebar Layout
 // What the sidebar shows, worked out from the workspace alone so it can be unit
 // tested: a personal-only user must get no space switcher and no Requests rows.
@@ -167,6 +200,31 @@ struct SidebarLayout: Equatable {
     init(workspace: WorkspaceStore) {
         self.init(availableSpaces: workspace.availableSpaces, activeSpace: workspace.activeSpace,
                   requestsRoles: workspace.requestsRoles)
+    }
+
+    /// The Assistant / Requests bar below the content on iPhone (compact width), like the
+    /// ChatGPT and Claude apps. Hidden while the keyboard is up so the chat input keeps its
+    /// place above it, and for personal-only users, who have one space (cai-ios#508).
+    func showsBottomSpaceBar(isCompactWidth: Bool, keyboardVisible: Bool) -> Bool {
+        showsSpaceSwitcher && isCompactWidth && !keyboardVisible
+    }
+
+    /// The tabs of the iPhone bottom bar: each space, then Notifications when Requests is
+    /// available (its inbox is Requests activity).
+    var bottomTabs: [BottomTab] {
+        spaces.map { .space($0) } + (spaces.contains(.requests) ? [.notifications] : [])
+    }
+
+    /// The notifications bell in the sidebar header: the persistent column on iPad and Mac.
+    /// The iPhone drawer leaves it to the bottom bar's Notifications tab.
+    func showsSidebarBell(inDrawer: Bool) -> Bool {
+        spaces.contains(.requests) && !inDrawer
+    }
+
+    /// The segmented switcher at the top of the sidebar: the persistent column on iPad and
+    /// Mac only. The iPhone drawer leaves it to the bottom bar.
+    func showsSidebarSpaceSwitcher(inDrawer: Bool) -> Bool {
+        showsSpaceSwitcher && !inDrawer
     }
 }
 

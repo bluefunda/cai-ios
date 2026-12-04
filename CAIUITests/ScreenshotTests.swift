@@ -108,19 +108,36 @@ final class RequestsScreenshotTests: CAIUITests {
         try super.setUpWithError()
     }
 
-    /// Switches to the Requests space and opens its Requests list. Switching space closes
-    /// the iPhone drawer, so it's opened again for the destination row.
+    /// Switches to the Requests space and opens its Requests list. On iPhone the space is
+    /// switched from the bottom bar (cai-ios#508) and Requests is that space's default
+    /// destination, so the list is already showing; on iPad the sidebar's switcher does it.
     @MainActor
     private func openRequestsList() {
+        let bottomBar = app.descendants(matching: .any)["bottombar.space.requests"].firstMatch
+        // The bar hides while the keyboard is up, and chat focuses its composer at launch:
+        // put the keyboard away first. iPhone has no Hide keyboard key, so drag it down.
+        if !bottomBar.waitForExistence(timeout: 3), app.keyboards.count > 0 {
+            dismissKeyboardIfNeeded()
+            if app.keyboards.count > 0 {
+                app.staticTexts["How can I help you today?"].firstMatch.swipeDown()
+            }
+        }
+        if bottomBar.waitForExistence(timeout: 10) {
+            bottomBar.tap()
+            sleep(1)
+            return
+        }
         openSidebarIfNeeded()
         let requestsSpace = app.descendants(matching: .any)["sidebar.space.requests"].firstMatch
+        if !requestsSpace.waitForExistence(timeout: 2) {
+            // CI diagnostics: what the app actually shows when the Requests switch is missing.
+            print("DIAG keyboards=\(app.keyboards.count) bottombar=\(app.descendants(matching: .any)["bottombar"].firstMatch.exists)")
+            print("DIAG hierarchy:\n\(app.debugDescription)")
+        }
         XCTAssertTrue(requestsSpace.waitForExistence(timeout: 10), "Requests space missing — check the fixtures flags")
         requestsSpace.tap()
-        sleep(1) // the drawer's close animation
+        sleep(1)
         let requestsRow = app.descendants(matching: .any)["sidebar.destination.requests"].firstMatch
-        if requestsRow.waitForExistence(timeout: 3), !requestsRow.isHittable {
-            openSidebarIfNeeded()
-        }
         if requestsRow.waitForExistence(timeout: 3), requestsRow.isHittable { requestsRow.tap() }
         closeSidebarIfNeeded()
     }

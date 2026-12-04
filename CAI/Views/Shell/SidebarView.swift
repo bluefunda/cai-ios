@@ -54,7 +54,7 @@ struct SidebarView: View {
         VStack(spacing: 0) {
             header
 
-            if layout.showsSpaceSwitcher {
+            if layout.showsSidebarSpaceSwitcher(inDrawer: presentation.isDrawer) {
                 SpaceSwitcher(
                     spaces: layout.spaces,
                     selection: layout.activeSpace,
@@ -122,7 +122,7 @@ struct SidebarView: View {
                 .foregroundStyle(.primary)
             Spacer()
             // In both spaces whenever Requests is available; opening an entry switches to Requests.
-            if workspace.isRequestsAvailable {
+            if SidebarLayout(workspace: workspace).showsSidebarBell(inDrawer: presentation.isDrawer) {
                 InboxBellButton(onOpenRequest: { id in
                     workspace.navigate(to: .requests(.requests))
                     requestsState.openRequest(id: id)

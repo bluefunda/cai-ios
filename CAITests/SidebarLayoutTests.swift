@@ -72,6 +72,60 @@ final class SidebarLayoutTests: XCTestCase {
         XCTAssertEqual(store.currentDestination, .requests(.projects))
     }
 
+    func test_bottomSpaceBar_iPhoneOnly_notWithKeyboard_notForPersonalOnly() {
+        let member = SidebarLayout(workspace: makeStore(flag: true, organizations: ["acme"]))
+        XCTAssertTrue(member.showsBottomSpaceBar(isCompactWidth: true, keyboardVisible: false))
+        XCTAssertFalse(member.showsBottomSpaceBar(isCompactWidth: true, keyboardVisible: true),
+                       "the chat input sits directly above the keyboard")
+        XCTAssertFalse(member.showsBottomSpaceBar(isCompactWidth: false, keyboardVisible: false),
+                       "iPad and Mac keep the sidebar switcher")
+
+        let personal = SidebarLayout(workspace: makeStore(flag: true, organizations: []))
+        XCTAssertFalse(personal.showsBottomSpaceBar(isCompactWidth: true, keyboardVisible: false),
+                       "one space: nothing to switch")
+    }
+
+    func test_sidebarSwitcher_movesOutOfTheiPhoneDrawer() {
+        let member = SidebarLayout(workspace: makeStore(flag: true, organizations: ["trm"]))
+        XCTAssertFalse(member.showsSidebarSpaceSwitcher(inDrawer: true), "the bottom bar replaces it")
+        XCTAssertTrue(member.showsSidebarSpaceSwitcher(inDrawer: false), "iPad / Mac sidebar keeps it")
+
+        let personal = SidebarLayout(workspace: makeStore(flag: true, organizations: []))
+        XCTAssertFalse(personal.showsSidebarSpaceSwitcher(inDrawer: false))
+    }
+
+    func test_bottomBar_hasNotificationsTab_onlyWithRequests() {
+        let member = SidebarLayout(workspace: makeStore(flag: true, organizations: ["acme"]))
+        XCTAssertEqual(member.bottomTabs, [.space(.assistant), .space(.requests), .notifications])
+
+        let personal = SidebarLayout(workspace: makeStore(flag: true, organizations: []))
+        XCTAssertEqual(personal.bottomTabs, [.space(.assistant)], "no Requests, no inbox")
+
+        let flagOff = SidebarLayout(workspace: makeStore(flag: false, organizations: ["trm"]))
+        XCTAssertFalse(flagOff.bottomTabs.contains(.notifications))
+    }
+
+    func test_notificationsBell_movesOutOfTheiPhoneDrawer() {
+        let member = SidebarLayout(workspace: makeStore(flag: true, organizations: ["trm"]))
+        XCTAssertFalse(member.showsSidebarBell(inDrawer: true), "the Notifications tab replaces it")
+        XCTAssertTrue(member.showsSidebarBell(inDrawer: false), "iPad / Mac sidebar keeps the bell")
+
+        let personal = SidebarLayout(workspace: makeStore(flag: true, organizations: []))
+        XCTAssertFalse(personal.showsSidebarBell(inDrawer: false))
+    }
+
+    func test_bottomTabs_haveStableIdentifiersAndIcons() {
+        XCTAssertEqual(BottomTab.space(.requests).accessibilityIdentifier, "bottombar.space.requests",
+                       "the screenshot UI test taps this")
+        XCTAssertEqual(BottomTab.notifications.accessibilityIdentifier, "bottombar.notifications")
+        XCTAssertEqual(BottomTab.notifications.icon, "bell")
+        XCTAssertEqual(BottomTab.notifications.title, "Notifications")
+    }
+
+    func test_spacesHaveBottomBarIcons() {
+        XCTAssertEqual(AppSpace.allCases.map(\.icon), ["sparkles", "doc.text"])
+    }
+
     func test_sapTrial_forAnyOrganizationMember_neverForPersonalOnly() {
         // Same entitlement as the Requests space: any organization, not just `trm`.
         for orgs in [["trm"], ["acme"]] {
