@@ -172,6 +172,12 @@ struct RequestsAPIClient {
         return try await perform(request)
     }
 
+    /// A POST with no body, decoding the reply (the A4H session actions take none).
+    func postEmpty<T: Decodable>(_ path: String) async throws -> T {
+        let request = try await buildRequest(method: "POST", path: path, body: nil)
+        return try await perform(request)
+    }
+
     /// For POSTs whose response shape isn't confirmed (no OpenAPI spec) — validates the
     /// status code and discards the body rather than guess-decoding it.
     func postDiscardingResponse(_ path: String, body: some Encodable) async throws {
@@ -237,6 +243,12 @@ struct RequestsAPIClient {
     }
 
     // MARK: - DELETE
+
+    /// A DELETE whose reply is decoded (the A4H session answers the ended session).
+    func delete<T: Decodable>(_ path: String) async throws -> T {
+        let request = try await buildRequest(method: "DELETE", path: path, queryItems: [], body: nil)
+        return try await perform(request)
+    }
 
     func deleteDiscardingResponse(_ path: String, queryItems: [URLQueryItem] = []) async throws {
         let request = try await buildRequest(method: "DELETE", path: path, queryItems: queryItems, body: nil)
