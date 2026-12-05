@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.34.0](https://github.com/bluefunda/cai-ios/compare/v2.33.0...v2.34.0) (2026-12-05)
+
+
+### Features
+
+* **shell:** Requests second on the iPad / Mac rail, after Assistant ([50d3341](https://github.com/bluefunda/cai-ios/commit/50d33410005420065b70e56fa9e9be2cb482a6e8))
+* **shell:** Requests second on the iPad / Mac rail, after Assistant ([5408b8b](https://github.com/bluefunda/cai-ios/commit/5408b8bdf83cee2dbe97c21e3a31f30662e8f994))
+
 ## [2.33.0](https://github.com/bluefunda/cai-ios/compare/v2.32.0...v2.33.0) (2026-12-04)
 
 
