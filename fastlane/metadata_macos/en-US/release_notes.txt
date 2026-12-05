@@ -1,3 +1,2 @@
 New in this release:
-• Assignee, simpler create form, search, filters, share; tap outside hides the keyboard
-• Hide Request Templates everywhere
+• Requests second on the iPad / Mac rail, after Assistant
