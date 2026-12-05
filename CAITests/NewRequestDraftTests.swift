@@ -91,6 +91,28 @@ final class NewRequestDraftTests: XCTestCase {
         XCTAssertEqual(reopened.selectedOwnerId, "u-1")
     }
 
+    /// While the request number is hidden, a draft's saved number isn't restored, so
+    /// it's never sent unseen; with the field offered it comes back.
+    func test_draft_requestNumberRestoredOnlyWhenOffered() async throws {
+        var saved = NewRequestDraft()
+        saved.requestName = "Kept"
+        saved.requestNumber = "CR-9"
+
+        store().save(saved)
+        let hidden = makeModel()
+        await hidden.loadOptions()
+        XCTAssertEqual(hidden.requestName, "Kept")
+        XCTAssertEqual(hidden.requestNumber, "")
+
+        store().save(saved)
+        let offered = NewChangeRequestViewModel(
+            changeRequestService: FixtureChangeRequestService(), projectService: FixtureProjectService(),
+            referenceDataService: FixtureReferenceDataService(), currentUserId: "u-1",
+            draftStore: store(), offersRequestNumber: true)
+        await offered.loadOptions()
+        XCTAssertEqual(offered.requestNumber, "CR-9")
+    }
+
     func test_draft_notSavedBeforeTheRestore() async {
         var saved = NewRequestDraft()
         saved.requestName = "Kept"

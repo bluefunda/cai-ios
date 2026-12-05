@@ -24,9 +24,18 @@ struct RequestsServices {
     let githubService: GitHubServicing
     let deviceService: DeviceServicing
     let a4hService: A4HServicing
+    /// The signed-in user's Keycloak realm, read when needed (it can change on sign-in):
+    /// the first path segment of the request's web link (see ChangeRequest.webURL).
+    let realm: @MainActor () -> String
+    /// A suggested name for a new change request, from its description (cai-bff's
+    /// /requests/suggest-title, through the same BFF base URL and token as chat).
+    let suggestRequestTitle: (_ description: String) async throws -> String
 
     init(authManager: AuthManager, useFixtures: Bool = BFFeatureFlags.requestsFixtures) {
+        realm = { [weak authManager] in authManager?.realm ?? "individual" }
         if useFixtures {
+            // No suggestion: the form falls back to the description's first sentence.
+            suggestRequestTitle = { _ in "" }
             projectService = FixtureProjectService()
             changeRequestService = FixtureChangeRequestService()
             workflowService = FixtureChangeRequestWorkflowService()
@@ -56,6 +65,8 @@ struct RequestsServices {
             return token
         }
         let currentUserProvider: @Sendable () async -> User? = { [weak authManager] in await authManager?.currentUser }
+        let bff = BFFAPIService.make(baseURL: AppConfig.bffBaseURL, authManager: authManager)
+        suggestRequestTitle = { try await bff.suggestRequestTitle(description: $0) }
 
         projectService = ProjectService(client: client)
         changeRequestService = ChangeRequestService(client: client, projectService: projectService)

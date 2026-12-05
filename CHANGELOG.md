@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.34.0](https://github.com/bluefunda/cai-ios/compare/v2.33.0...v2.34.0) (2026-12-05)
+
+
+### Features
+
+* **shell:** Requests second on the iPad / Mac rail, after Assistant ([50d3341](https://github.com/bluefunda/cai-ios/commit/50d33410005420065b70e56fa9e9be2cb482a6e8))
+* **shell:** Requests second on the iPad / Mac rail, after Assistant ([5408b8b](https://github.com/bluefunda/cai-ios/commit/5408b8bdf83cee2dbe97c21e3a31f30662e8f994))
+
+## [2.33.0](https://github.com/bluefunda/cai-ios/compare/v2.32.0...v2.33.0) (2026-12-04)
+
+
+### Features
+
+* **requests:** assignee, simpler create form, search, filters, share; tap outside hides the keyboard ([6320565](https://github.com/bluefunda/cai-ios/commit/6320565ca661add61e046d16fcadfff92c2fbb65))
+* **requests:** assignee, simpler create form, search, filters, share; tap outside hides the keyboard ([ad8f53c](https://github.com/bluefunda/cai-ios/commit/ad8f53cb51f89398395f365ec81a5307ec5d8bdc))
+* **requests:** hide Request Templates everywhere ([37bbda8](https://github.com/bluefunda/cai-ios/commit/37bbda8220774cabc955e8ba286e9c22dc3b088d))
+
 ## [2.32.0](https://github.com/bluefunda/cai-ios/compare/v2.31.0...v2.32.0) (2026-12-04)
 
 

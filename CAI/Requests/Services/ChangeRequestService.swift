@@ -146,18 +146,22 @@ struct ChangeRequestService: ChangeRequestServicing {
         )
     }
 
-    /// `requestedBy` is a user id and `projectId` is a project id; display data for both
+    /// `requestedBy` (and `assignedTo`) is a user id and `projectId` is a project id; display data for both
     /// live in sibling data — a top-level `userProfile` dict on this same response (name +
     /// avatar), and, for `projectId`, a wholly separate `/rest/trm/v1/projects` fetch — not on
     /// the item itself. Resolved here after decoding rather than inside ChangeRequest's own
     /// Decodable init, which has no visibility into either.
-    private static func resolveNames(in response: ChangeRequestListResponse, projects: [RQProject]) -> [ChangeRequest] {
+    static func resolveNames(in response: ChangeRequestListResponse, projects: [RQProject]) -> [ChangeRequest] {
         let projectNames = Dictionary(uniqueKeysWithValues: projects.map { ($0.id, $0.name) })
         return response.combinedResponse.map { cr in
             var cr = cr
             if let userId = cr.requestedByUserId, let profile = response.userProfile?[userId] {
                 cr.createdByName = profile.name
                 cr.createdByAvatarURL = profile.profileImage
+            }
+            if let userId = cr.assignedToUserId, let profile = response.userProfile?[userId] {
+                cr.assignedToName = profile.name
+                cr.assignedToAvatarURL = profile.profileImage
             }
             if let projectId = cr.projectId, let name = projectNames[projectId] {
                 cr.projectName = name
@@ -203,5 +207,33 @@ struct ChangeRequestWorkflowService: ChangeRequestWorkflowServicing {
 
     private static func escaped(_ id: String) -> String {
         id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id
+    }
+}
+
+// MARK: - Assignee and share link
+
+/// An edit to a request's assignee: someone, or nobody (`"assignedTo": null`).
+enum AssigneeChange: Equatable {
+    case assign(String)
+    case unassign
+
+    /// The change from `original` to `new`, or nil when they're the same.
+    static func from(_ original: String?, to new: String?) -> AssigneeChange? {
+        guard new != original else { return nil }
+        return new.map { .assign($0) } ?? .unassign
+    }
+}
+
+extension ChangeRequest {
+    /// The request's page on the web, for Share:
+    /// `https://ai.bluefunda.com/<realm>/requests/requests/<id>`. nil without a realm or id.
+    static func webURL(id: String, realm: String, base: String = AppConfig.webBaseURL) -> URL? {
+        let realm = realm.trimmingCharacters(in: .whitespaces)
+        let segment = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))
+        guard !realm.isEmpty, !id.isEmpty,
+              let realmSegment = realm.addingPercentEncoding(withAllowedCharacters: segment),
+              let idSegment = id.addingPercentEncoding(withAllowedCharacters: segment)
+        else { return nil }
+        return URL(string: "\(base)/\(realmSegment)/requests/requests/\(idSegment)")
     }
 }

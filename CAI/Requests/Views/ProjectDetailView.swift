@@ -253,6 +253,7 @@ private struct ProjectRequestsSection: View {
                 secondaryRowLeading: { ArchiveTogglePicker(model: model) },
                 secondaryRowTrailing: { EmptyView() }
             )
+            ActiveFilterChipRow(model: model)
             ChangeRequestListBody(model: model, viewMode: viewMode, showsProject: false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

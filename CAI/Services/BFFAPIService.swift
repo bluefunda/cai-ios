@@ -106,6 +106,14 @@ final class BFFAPIService {
         return message.truncated(to: 60)
     }
 
+    /// POST /requests/suggest-title `{description}` → `{title}`: a name for a change request
+    /// being created, from its description (cai-bff, the same model as chat titles). Empty
+    /// when the model gave none; 400/502 throw.
+    func suggestRequestTitle(description: String) async throws -> String {
+        let response: TitleResponse = try await client.post("/requests/suggest-title", body: ["description": description])
+        return (response.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     func stopStream(chatId: String) async throws {
         try await client.postIgnoringResponse("/chats/\(chatId)/stop", body: [:])
     }

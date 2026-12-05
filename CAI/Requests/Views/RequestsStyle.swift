@@ -88,6 +88,56 @@ struct OwnerBadge: View {
     }
 }
 
+// MARK: - Assignee
+
+/// assignedTo in a row: after the requester's avatar, an arrow, then the assignee's avatar
+/// and name. Rows with nobody assigned don't show it.
+struct AssigneeBadge: View {
+    let name: String?
+    let avatarURLString: String?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "arrow.right")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.tertiary)
+            RQAvatar(urlString: avatarURLString, size: 18)
+            if let name, !name.isBlank {
+                Text(name)
+                    .font(RQFont.meta)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(name.map { "Assigned to \($0)" } ?? "Assigned")
+    }
+}
+
+/// "Assigned to" on the create and edit forms: anyone from the users list (the same list
+/// the Request owner picker offers), or nobody. An assignee the list lacks still shows,
+/// by `currentName`, rather than as a blank picker.
+struct AssigneePicker: View {
+    @Binding var selection: String?
+    let users: [UserOption]
+    var currentName: String?
+
+    private var choices: [UserOption] {
+        guard let id = selection, !users.contains(where: { $0.id == id }) else { return users }
+        return [UserOption(id: id, name: currentName ?? "Unknown")] + users
+    }
+
+    var body: some View {
+        Picker("Assigned to", selection: $selection) {
+            Text("Unassigned").tag(String?.none)
+            ForEach(choices) { user in
+                Text(user.name).tag(String?.some(user.id))
+            }
+        }
+        .accessibilityIdentifier("requests.form.assignee")
+    }
+}
+
 extension View {
     /// A multi-line field in a Form. On a Mac it gets no inner top padding, so its
     /// placeholder sat on the box's top edge while single-line fields are centred.
