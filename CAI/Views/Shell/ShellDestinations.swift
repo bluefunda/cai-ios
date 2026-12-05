@@ -280,15 +280,19 @@ struct SidebarLayout: Equatable {
         }
     }
 
-    /// Everything the iPad / Mac feature rail lists, in order: the Assistant features, then
-    /// (when Requests is available) Notifications and the Requests features this user's roles
-    /// allow. Not tied to the active space: the rail shows them all at once.
+    /// Everything the iPad / Mac feature rail lists, in order: the two spaces first —
+    /// Assistant (Chats), then Requests, as the web's rail — then the other Assistant
+    /// features, Notifications and the other Requests features this user's roles allow.
+    /// Not tied to the active space: the rail shows them all at once.
     var railItems: [RailItem] {
         var items = AssistantDestination.visible.map { RailItem.destination(.assistant($0)) }
-        if spaces.contains(.requests) {
-            items.append(.notifications)
-            items += RequestsDestination.available(roles: requestsRoles).map { .destination(.requests($0)) }
+        guard spaces.contains(.requests) else { return items }
+        let requests = RequestsDestination.available(roles: requestsRoles)
+        if requests.contains(.requests) {
+            items.insert(.destination(.requests(.requests)), at: min(1, items.count))
         }
+        items.append(.notifications)
+        items += requests.filter { $0 != .requests }.map { .destination(.requests($0)) }
         return items
     }
 }

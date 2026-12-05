@@ -98,10 +98,12 @@ final class SidebarLayoutTests: XCTestCase {
     func test_rail_listsEveryFeature_forAnOrganizationMember() {
         let member = SidebarLayout(workspace: makeStore(flag: true, organizations: ["acme"]))
         // No release-manager or admin role: Releases and the admin pages are left out.
+        // Requests comes second, right after Assistant, as on the web.
         XCTAssertEqual(member.railItems, [
-            .destination(.assistant(.chats)), .destination(.assistant(.files)), .destination(.assistant(.agents)),
+            .destination(.assistant(.chats)), .destination(.requests(.requests)),
+            .destination(.assistant(.files)), .destination(.assistant(.agents)),
             .notifications,
-            .destination(.requests(.messages)), .destination(.requests(.requests)),
+            .destination(.requests(.messages)),
             .destination(.requests(.projects)), .destination(.requests(.teams)),
             .destination(.requests(.git)), .destination(.requests(.a4h))
         ])
