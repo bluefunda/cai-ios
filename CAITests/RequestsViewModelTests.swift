@@ -207,6 +207,34 @@ final class RequestsViewModelTests: XCTestCase {
         XCTAssertTrue(saved)
     }
 
+    func test_projectForm_offersActiveTemplatesAndSendsTheDefault() async throws {
+        let templates = try JSONDecoder().decode([RQRequestTemplate].self, from: Data(#"""
+        [{"id":"t-1","name":"Tech","status":true},{"id":"t-2","name":"Old","status":false},
+         {"id":"t-3","name":"","status":true}]
+        """#.utf8))
+        let project = ProjectDetail(id: "28", name: "Tech Stack", description: "Old", jira: nil,
+                                    projectTypeLabel: nil, ownerName: nil, requestCount: 0, team: [],
+                                    ownerId: "u-1", projectTypeId: "t-1", templateId: "t-2")
+        let model = ProjectFormViewModel(projectService: FixtureProjectService(), projectTypes: { [] },
+                                         users: { [] }, templates: { templates }, currentUserId: "u-1",
+                                         editing: project)
+        await model.loadOptions()
+        XCTAssertEqual(model.templateId, "t-2", "starts from the project's own")
+        XCTAssertEqual(model.templateChoices.map(\.id), ["t-1", "t-2", "t-3"],
+                       "active ones, plus the project's own even when inactive")
+        XCTAssertEqual(model.templateChoices.last?.name, "Untitled template")
+        XCTAssertEqual(model.makeUpdatePayload()?.templateId, "t-2")
+        model.templateId = nil
+        XCTAssertNil(model.makeUpdatePayload()?.templateId, "None clears it")
+
+        let failing = ProjectFormViewModel(projectService: FixtureProjectService(), projectTypes: { [] },
+                                           users: { [] }, templates: { throw RequestsAPIError.serverError(500, "x") },
+                                           currentUserId: "u-1", editing: project)
+        await failing.loadOptions()
+        XCTAssertNil(failing.error, "a template list that fails doesn't fail the form")
+        XCTAssertEqual(failing.templateChoices.map(\.name), ["Current template"])
+    }
+
     // MARK: Board drag and drop
 
     func test_boardDrop_updatesStatusThenMovesToTheColumnsStage() async {
@@ -503,6 +531,11 @@ final class RequestsViewModelTests: XCTestCase {
         XCTAssertEqual(services.workflowLoads, loads)
     }
 
+}
+
+// The New request tests, apart so the class body stays within SwiftLint's
+// type_body_length (as the parity tests below).
+extension RequestsViewModelTests {
     // MARK: New request
 
     private func makeNewRequest(lockedProjectId: String? = nil) -> NewChangeRequestViewModel {
@@ -526,6 +559,8 @@ final class RequestsViewModelTests: XCTestCase {
         model.description = "Nightly report times out."
         model.selectedProjectId = "28"
         model.selectedRequestTypeId = "1"
+        XCTAssertEqual(model.selectedSeverityId, "2", "Priority starts on Medium")
+        model.selectedSeverityId = nil
         XCTAssertFalse(model.isValid, "Priority is still required")
         model.selectedSeverityId = "3"
         XCTAssertTrue(model.isValid)
@@ -556,7 +591,8 @@ final class RequestsViewModelTests: XCTestCase {
                                   ChangeRequestPlatform(id: "gh", description: "GitHub", usesGit: true)] },
                 systems: { systemsAsked($0); return [] }
             ),
-            currentUserId: "u-1"
+            currentUserId: "u-1",
+            offersTemplates: true
         )
     }
 
@@ -611,7 +647,7 @@ final class RequestsViewModelTests: XCTestCase {
             referenceDataService: FixtureReferenceDataService(),
             sources: NewRequestFormSources(templates: { [template] },
                                            workflowSettings: { RQWorkflowSettings(enforceWorkflow: true) }),
-            currentUserId: "u-1")
+            currentUserId: "u-1", offersTemplates: true)
         await model.loadOptions()
         fillRequired(model)
 
@@ -635,13 +671,227 @@ final class RequestsViewModelTests: XCTestCase {
         }
     }
 
+    /// The template is hidden for now: even with approvals for every request on, a request
+    /// goes in with no template and no stages, and nothing blocks Create.
+    func test_newRequest_withoutTemplatesSendsNoneEvenWhenEnforced() async throws {
+        var templatesAsked = false
+        let template = templateJSON()
+        let model = NewChangeRequestViewModel(
+            changeRequestService: FixtureChangeRequestService(), projectService: FixtureProjectService(),
+            referenceDataService: FixtureReferenceDataService(),
+            sources: NewRequestFormSources(templates: { templatesAsked = true; return [template] },
+                                           workflowSettings: { RQWorkflowSettings(enforceWorkflow: true) }),
+            currentUserId: "u-1")
+        XCTAssertFalse(model.offersTemplates, "hidden by default")
+        await model.loadOptions()
+        fillRequired(model)
+
+        XCTAssertFalse(templatesAsked)
+        XCTAssertFalse(model.templateRequired)
+        XCTAssertTrue(model.isValid)
+        let payload = try XCTUnwrap(model.makePayload())
+        XCTAssertNil(payload.template)
+        XCTAssertTrue(payload.stage.isEmpty)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any])
+        XCTAssertTrue(json["template"] is NSNull, "null, as the web sends without a template")
+        XCTAssertEqual((json["stage"] as? [Any])?.count, 0)
+    }
+
+    func test_newRequest_assigneeIsOptionalAndSent() async throws {
+        let model = makeNewRequest()
+        await model.loadOptions()
+        fillRequired(model)
+        XCTAssertNil(model.selectedAssigneeId, "nobody by default")
+
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(XCTUnwrap(model.makePayload()))) as? [String: Any])
+        XCTAssertNil(json["assignedTo"], "left out when nobody is assigned")
+
+        model.selectedAssigneeId = "u-2"
+        XCTAssertTrue(model.isValid)
+        XCTAssertEqual(model.makePayload()?.assignedTo, "u-2")
+        json = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(XCTUnwrap(model.makePayload()))) as? [String: Any])
+        XCTAssertEqual(json["assignedTo"] as? String, "u-2")
+        XCTAssertEqual(model.currentDraft.assigneeId, "u-2", "kept with the draft")
+    }
+
+    /// The request number is hidden for now: nothing typed or restored is sent, and the
+    /// payload carries the same empty number as when none was typed.
+    func test_newRequest_requestNumberHiddenSendsAnEmptyNumber() async throws {
+        let model = makeNewRequest()
+        XCTAssertFalse(model.offersRequestNumber, "hidden by default")
+        await model.loadOptions()
+        fillRequired(model)
+        model.requestNumber = "CR-9"
+        XCTAssertEqual(try XCTUnwrap(model.makePayload()).requestId, "")
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(XCTUnwrap(model.makePayload()))) as? [String: Any])
+        XCTAssertEqual(json["requestId"] as? String, "")
+    }
+
+    func test_newRequest_requestNumberSentWhenOffered() async throws {
+        let model = NewChangeRequestViewModel(
+            changeRequestService: FixtureChangeRequestService(), projectService: FixtureProjectService(),
+            referenceDataService: FixtureReferenceDataService(), currentUserId: "u-1", offersRequestNumber: true)
+        await model.loadOptions()
+        fillRequired(model)
+        model.requestNumber = " CR-9 "
+        XCTAssertEqual(try XCTUnwrap(model.makePayload()).requestId, "CR-9")
+    }
+
+    private struct ClassificationReference: ReferenceDataServicing {
+        var types: [RequestTypeOption]
+        var levels: [SeverityOption]
+        func requestTypes(forceRefresh: Bool) async throws -> [RequestTypeOption] { types }
+        func severities(forceRefresh: Bool) async throws -> [SeverityOption] { levels }
+        func users(forceRefresh: Bool) async throws -> [UserOption] { [UserOption(id: "u-1", name: "Me")] }
+    }
+
+    private func makeClassificationModel(types: [RequestTypeOption], levels: [SeverityOption],
+                                         draftStore: NewRequestDraftStore? = nil) -> NewChangeRequestViewModel {
+        NewChangeRequestViewModel(
+            changeRequestService: FixtureChangeRequestService(), projectService: FixtureProjectService(),
+            referenceDataService: ClassificationReference(types: types, levels: levels),
+            currentUserId: "u-1", draftStore: draftStore)
+    }
+
+    func test_newRequest_defaultsPriorityMediumAndTypeEnhancement() async {
+        let model = makeClassificationModel(
+            types: [RequestTypeOption(id: "t-bug", type: "Bug"), RequestTypeOption(id: "t-enh", type: " enhancement ")],
+            levels: [SeverityOption(id: "s-low", type: "Low"), SeverityOption(id: "s-med", type: "MEDIUM")])
+        await model.loadOptions()
+        XCTAssertEqual(model.selectedSeverityId, "s-med", "matched ignoring case")
+        XCTAssertEqual(model.selectedRequestTypeId, "t-enh", "matched trimmed, ignoring case")
+        XCTAssertFalse(model.currentDraft.hasContent, "defaults alone aren't worth a draft")
+
+        let none = makeClassificationModel(types: [RequestTypeOption(id: "t-bug", type: "Bug")],
+                                           levels: [SeverityOption(id: "s-low", type: "Low")])
+        await none.loadOptions()
+        XCTAssertNil(none.selectedSeverityId, "nothing matches: left empty")
+        XCTAssertNil(none.selectedRequestTypeId)
+    }
+
+    func test_newRequest_restoredDraftChoiceWinsOverTheDefaults() async {
+        let defaults = UserDefaults(suiteName: "ClassificationDefaultsTests")!
+        defaults.removePersistentDomain(forName: "ClassificationDefaultsTests")
+        let store = NewRequestDraftStore(userId: "u-1", projectId: nil, defaults: defaults)
+        var saved = NewRequestDraft()
+        saved.requestName = "Kept"
+        saved.severityId = "s-low"
+        store.save(saved)
+
+        let model = makeClassificationModel(
+            types: [RequestTypeOption(id: "t-enh", type: "Enhancement")],
+            levels: [SeverityOption(id: "s-low", type: "Low"), SeverityOption(id: "s-med", type: "Medium")],
+            draftStore: store)
+        await model.loadOptions()
+        XCTAssertEqual(model.selectedSeverityId, "s-low", "the draft's priority wins")
+        XCTAssertEqual(model.selectedRequestTypeId, "t-enh", "an empty field still gets its default")
+
+        model.discardDraft()
+        XCTAssertEqual(model.selectedSeverityId, "s-med", "starting over refills the defaults")
+        defaults.removePersistentDomain(forName: "ClassificationDefaultsTests")
+    }
+
+    // MARK: Name made on Create
+
+    func test_fallbackTitle_firstSentenceOfTheFirstLine() {
+        typealias VM = NewChangeRequestViewModel
+        XCTAssertEqual(VM.fallbackTitle(from: "\n  \nNightly report times out. It started Monday."),
+                       "Nightly report times out")
+        XCTAssertEqual(VM.fallbackTitle(from: "Why is the export failing?! See logs"), "Why is the export failing")
+        XCTAssertEqual(VM.fallbackTitle(from: "Version 2.5 build fails\nSecond line"), "Version 2.5 build fails",
+                       "a dot inside a word doesn't end the sentence")
+        XCTAssertEqual(VM.fallbackTitle(from: "one two three four five six seven eight nine ten"),
+                       "one two three four five six seven eight…")
+        let long = String(repeating: "a", count: 50) + " " + String(repeating: "b", count: 50)
+        let cut = VM.fallbackTitle(from: long)
+        XCTAssertEqual(cut.count, 80)
+        XCTAssertTrue(cut.hasSuffix("…"))
+        XCTAssertEqual(VM.fallbackTitle(from: "   "), "")
+    }
+
+    private func makeNamedRequest(suggest: @escaping (String) async throws -> String) -> NewChangeRequestViewModel {
+        NewChangeRequestViewModel(
+            changeRequestService: FixtureChangeRequestService(), projectService: FixtureProjectService(),
+            referenceDataService: FixtureReferenceDataService(),
+            sources: NewRequestFormSources(suggestTitle: suggest), currentUserId: "u-1")
+    }
+
+    private func fillWithoutName(_ model: NewChangeRequestViewModel) {
+        model.description = "Nightly report times out. It started Monday."
+        model.selectedProjectId = "28"
+        model.selectedRequestTypeId = "1"
+        model.selectedSeverityId = "3"
+    }
+
+    func test_newRequest_noNameFieldAndCreateUsesTheAITitle() async throws {
+        var asked: [String] = []
+        let model = makeNamedRequest { asked.append($0); return "  Speed up the nightly report  " }
+        XCTAssertFalse(model.offersRequestName, "hidden by default")
+        await model.loadOptions()
+        fillWithoutName(model)
+        XCTAssertTrue(model.isValid, "Create stays enabled without a name")
+
+        let name = await model.nameForCreate()
+        XCTAssertEqual(name, "Speed up the nightly report")
+        XCTAssertEqual(asked, ["Nightly report times out. It started Monday."])
+        XCTAssertEqual(model.makePayload(name: name)?.shortDescription, "Speed up the nightly report")
+        let created = await model.submit()
+        XCTAssertNotNil(created)
+    }
+
+    func test_newRequest_aiFailureOrEmptyFallsBackToTheDescription() async {
+        for suggest in [{ _ in throw RequestsAPIError.serverError(502, "bad gateway") }, { _ in "   " }]
+            as [(String) async throws -> String] {
+            let model = makeNamedRequest(suggest: suggest)
+            await model.loadOptions()
+            fillWithoutName(model)
+            let name = await model.nameForCreate()
+            XCTAssertEqual(name, "Nightly report times out")
+        }
+    }
+
+    func test_newRequest_existingNameIsKeptWithoutAnAICall() async {
+        var calls = 0
+        let model = makeNamedRequest { _ in calls += 1; return "AI title" }
+        _ = model.applying(NewRequestPrefill(chatTitle: "From the answer", answerMarkdown: "Body", conversationId: nil))
+        await model.loadOptions()
+        fillWithoutName(model)
+        let name = await model.nameForCreate()
+        XCTAssertEqual(name, "From the answer")
+        XCTAssertEqual(calls, 0)
+    }
+
+    func test_titleSuggestion_givesUpAfterTheTimeout() async {
+        let late = await NewChangeRequestViewModel.firstValue(within: .milliseconds(50)) {
+            try await Task.sleep(for: .seconds(5))
+            return "late"
+        }
+        XCTAssertNil(late)
+        let quick = await NewChangeRequestViewModel.firstValue(within: .seconds(5)) { "quick" }
+        XCTAssertEqual(quick, "quick")
+    }
+
+    func test_newRequest_nameFieldWhenOfferedIsRequired() async {
+        let model = NewChangeRequestViewModel(
+            changeRequestService: FixtureChangeRequestService(), projectService: FixtureProjectService(),
+            referenceDataService: FixtureReferenceDataService(), currentUserId: "u-1", offersRequestName: true)
+        await model.loadOptions()
+        fillWithoutName(model)
+        XCTAssertFalse(model.isValid)
+        model.requestName = "Named"
+        XCTAssertTrue(model.isValid)
+    }
+
     func test_newRequest_teamNarrowsStageOwners() async throws {
         let teamJSON = #"{"id":"tm-1","name":"Core","membersDetails":[{"id":"u-9","name":"Nine"}]}"#
         let team = try JSONDecoder().decode(RQAdminTeam.self, from: Data(teamJSON.utf8))
         let model = NewChangeRequestViewModel(
             changeRequestService: FixtureChangeRequestService(), projectService: FixtureProjectService(),
             referenceDataService: FixtureReferenceDataService(),
-            sources: NewRequestFormSources(teams: { [team] }), currentUserId: "u-1")
+            sources: NewRequestFormSources(teams: { [team] }), currentUserId: "u-1", offersTemplates: true)
         await model.loadOptions()
 
         XCTAssertGreaterThan(model.ownerChoices.count, 1)
@@ -842,6 +1092,21 @@ extension RequestsViewModelTests {
         XCTAssertEqual(stages?.map(\.current), [true, false])
         XCTAssertEqual(stages?.map(\.description), ["Build", "Review"])
         XCTAssertEqual(stages?.first?.updatedBy, "u-1")
+    }
+
+    func test_detail_applyEdit_sendsTheAssigneeOnlyWhenGiven() async {
+        let service = CountingChangeRequestService()
+        let model = makeDetail(service: service)
+        await model.load()
+
+        await model.applyEdit(shortDescription: "Renamed", description: nil, requestType: nil, severity: nil,
+                              requestedBy: nil, ticketUrl: nil)
+        await model.applyEdit(shortDescription: nil, description: nil, requestType: nil, severity: nil,
+                              requestedBy: nil, ticketUrl: nil, assignedTo: .assign("u-2"))
+        await model.applyEdit(shortDescription: nil, description: nil, requestType: nil, severity: nil,
+                              requestedBy: nil, ticketUrl: nil, assignedTo: .unassign)
+
+        XCTAssertEqual(service.updates.map(\.assignedTo), [nil, .assign("u-2"), .unassign])
     }
 }
 

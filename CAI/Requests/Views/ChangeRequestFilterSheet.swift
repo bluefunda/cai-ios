@@ -26,7 +26,7 @@ struct ChangeRequestFilterSheet: View {
                 Section("Status") {
                     Picker("Status", selection: $status) {
                         Text("Any").tag(ChangeRequestStatus?.none)
-                        ForEach(ChangeRequestStatus.allCases, id: \.self) { status in
+                        ForEach(ChangeRequestStatus.filterCases, id: \.self) { status in
                             Text(status.style.label).tag(ChangeRequestStatus?.some(status))
                         }
                     }
@@ -67,6 +67,7 @@ struct ChangeRequestFilterSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Apply") {
                         model.setStatusFilter(status)
+                        model.rememberFilterLabels(labels(for: draft))
                         model.advancedFilters = draft
                         dismiss()
                     }
@@ -79,6 +80,17 @@ struct ChangeRequestFilterSheet: View {
             status = model.statusFilter
             draft = model.advancedFilters
         }
+    }
+
+    /// The picked ids' names, for the list's filter chips.
+    private func labels(for filters: ChangeRequestAdvancedFilters) -> [String: String] {
+        var labels: [String: String] = [:]
+        for id in [filters.ownerId, filters.assigneeId].compactMap({ $0 }) {
+            if let name = users.first(where: { $0.id == id })?.name { labels[id] = name }
+        }
+        if let id = filters.severity, let name = severities.first(where: { $0.id == id })?.type { labels[id] = name }
+        if let id = filters.requestTypeId, let name = requestTypes.first(where: { $0.id == id })?.type { labels[id] = name }
+        return labels
     }
 
     private func loadOptions() async {
@@ -96,18 +108,18 @@ struct ChangeRequestFilterSheet: View {
 }
 
 /// Anyone, Me, or one person from the user list — the web lists every user for Request
-/// Owner and Assignee.
+/// Owner and Assignee. The people open as a searchable list, since there can be many.
+private enum PersonChoice: Hashable { case anyone, me, user(String) }
+
 private struct PersonPicker: View {
     let title: String
     @Binding var isMe: Bool
     @Binding var userId: String?
     let users: [UserOption]
 
-    private enum Choice: Hashable { case anyone, me, user(String) }
-
-    private var choice: Binding<Choice> {
+    private var choice: Binding<PersonChoice> {
         Binding(
-            get: { isMe ? .me : userId.map(Choice.user) ?? .anyone },
+            get: { isMe ? .me : userId.map(PersonChoice.user) ?? .anyone },
             set: { newValue in
                 switch newValue {
                 case .anyone: isMe = false; userId = nil
@@ -118,14 +130,70 @@ private struct PersonPicker: View {
         )
     }
 
+    private var currentLabel: String {
+        switch choice.wrappedValue {
+        case .anyone: return "Anyone"
+        case .me: return "Me"
+        case .user(let id): return users.first { $0.id == id }?.name ?? "Someone"
+        }
+    }
+
     var body: some View {
-        Picker(title, selection: choice) {
-            Text("Anyone").tag(Choice.anyone)
-            Text("Me").tag(Choice.me)
-            if !users.isEmpty { Divider() }
-            ForEach(users) { user in
-                Text(user.name).tag(Choice.user(user.id))
+        NavigationLink {
+            PersonChoiceList(title: title, choice: choice, users: users)
+        } label: {
+            LabeledContent(title, value: currentLabel)
+        }
+    }
+}
+
+private struct PersonChoiceList: View {
+    let title: String
+    @Binding var choice: PersonChoice
+    let users: [UserOption]
+    @State private var query = ""
+    @Environment(\.dismiss) private var dismiss
+
+    private var matches: [UserOption] {
+        let query = query.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return users }
+        return users.filter { $0.name.localizedCaseInsensitiveContains(query) }
+    }
+
+    var body: some View {
+        List {
+            if query.isEmpty {
+                Section {
+                    row("Anyone", .anyone)
+                    row("Me", .me)
+                }
+            }
+            Section("People") {
+                ForEach(matches) { user in
+                    row(user.name, .user(user.id))
+                }
             }
         }
+        .searchable(text: $query, prompt: "Search people")
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func row(_ label: String, _ value: PersonChoice) -> some View {
+        Button {
+            choice = value
+            dismiss()
+        } label: {
+            HStack {
+                Text(label).foregroundStyle(.primary)
+                Spacer()
+                if choice == value {
+                    Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(choice == value ? .isSelected : [])
     }
 }

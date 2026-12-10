@@ -472,51 +472,6 @@ final class RequestsAPIModelsTests: XCTestCase {
                        "moment().startOf('day').toISOString(), as the web's columns are keyed")
     }
 
-    // MARK: Request templates
-
-    func testTemplatePayloadKeepsKindStepTypeAndGateAsTheWebSendsThem() throws {
-        var gate = RQTemplateStage(description: "Merged", department: "Eng", role: "Dev")
-        gate.type = .githubGate
-        gate.gate.minApprovals = 2
-        let stages = [
-            RQTemplateStage(description: "Dev", department: "Eng", role: "Dev"),
-            RQTemplateStage(description: "", department: "", role: ""),  // incomplete: dropped
-            gate
-        ]
-        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(
-            RQTemplatePayload(name: "Tech flow", kind: .tech, stages: stages, createdBy: "u-1"))) as? [String: Any])
-        XCTAssertEqual(body["kind"] as? String, "tech")
-        let workflow = try XCTUnwrap(body["workflow"] as? [[String: Any]])
-        XCTAssertEqual(workflow.map { $0["order"] as? Int }, [1, 3], "the editor position, as the web numbers it")
-        XCTAssertEqual(workflow.map { $0["type"] as? String }, ["approval", "github_gate"])
-        XCTAssertNil(workflow[0]["gate"], "only a gate step carries a policy")
-        let policy = try XCTUnwrap(workflow[1]["gate"] as? [String: Any])
-        XCTAssertEqual(policy["minApprovals"] as? Int, 2)
-        XCTAssertEqual(policy["requireMerged"] as? Bool, true)
-        XCTAssertEqual(body["requireApproval"] as? Bool, false, "sent every time, so an edit can switch it off")
-
-        let standard = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(
-            RQTemplatePayload(name: "Std", kind: .standard, stages: [gate], createdBy: "u-1"))) as? [String: Any])
-        let step = try XCTUnwrap((standard["workflow"] as? [[String: Any]])?.first)
-        XCTAssertEqual(step["type"] as? String, "approval", "a standard template has no gate steps")
-        XCTAssertNil(step["gate"])
-    }
-
-    func testOlderTemplatesReadAsStandardApprovalSteps() throws {
-        let old = #"{"id":"t","name":"Old","status":true,"workflow":[{"order":1,"description":"Dev","department":"Eng","role":"Dev","qaDeploy":false}]}"#
-        let template = try JSONDecoder().decode(RQRequestTemplate.self, from: Data(old.utf8))
-        XCTAssertEqual(template.kind, .standard)
-        XCTAssertEqual(template.workflow.first?.type, .approval)
-        XCTAssertFalse(template.requireApproval, "older templates have no approvals")
-
-        let tech = #"{"id":"t2","name":"Tech","kind":"tech","workflow":[{"order":1,"description":"PR","department":"Eng","role":"Dev","type":"github_gate","gate":{"minApprovals":3}}]}"#
-        let gated = try JSONDecoder().decode(RQRequestTemplate.self, from: Data(tech.utf8))
-        XCTAssertEqual(gated.kind, .tech)
-        XCTAssertEqual(gated.workflow.first?.type, .githubGate)
-        XCTAssertEqual(gated.workflow.first?.gate.minApprovals, 3)
-        XCTAssertEqual(gated.workflow.first?.gate.requireChecksGreen, true, "missing fields take the web's defaults")
-    }
-
     // MARK: Release settings
 
     func testReleaseCyclePayloadSendsWhatTheBackendReads() throws {
@@ -579,6 +534,65 @@ extension RequestsAPIModelsTests {
         XCTAssertTrue(cr.canEdit(userId: "u2", roles: ["super-admin"]))
         XCTAssertFalse(cr.canEdit(userId: "u2", roles: ["developer", "release-manager"]))
         XCTAssertFalse(cr.canEdit(userId: nil, roles: []))
+    }
+
+    func testDecodesAssignedToAndResolvesItsProfile() throws {
+        let json = Data("""
+        {"combinedResponse": [
+            {"changeRequest": {"id": 9, "shortDescription": "Fix", "requestedBy": "u-1", "assignedTo": "u-2"}},
+            {"changeRequest": {"id": 10, "shortDescription": "Other", "assignedTo": null}},
+            {"changeRequest": {"id": 11, "shortDescription": "Older"}}
+        ],
+        "userProfile": {"u-2": {"name": "Ann Lee", "profileImage": "https://x/ann.png"}}}
+        """.utf8)
+        let response = try RequestsAPIClient.makeDecoder().decode(ChangeRequestListResponse.self, from: json)
+        XCTAssertEqual(response.combinedResponse.map(\.assignedToUserId), ["u-2", nil, nil])
+
+        let assigned = ChangeRequestService.resolveNames(in: response, projects: [])[0]
+        XCTAssertEqual(assigned.assignedToName, "Ann Lee")
+        XCTAssertEqual(assigned.assignedToAvatarURL, "https://x/ann.png")
+    }
+
+    func testUpdatePayloadSendsTheAssigneeOnlyWhenItChanged() throws {
+        func body(_ change: AssigneeChange?) throws -> [String: Any] {
+            let payload = ChangeRequestUpdatePayload(id: "7", createdBy: "u", updatedBy: "u", assignedTo: change)
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any])
+        }
+        XCTAssertEqual(try body(.assign("u-2"))["assignedTo"] as? String, "u-2")
+        let cleared = try body(.unassign)
+        XCTAssertTrue(cleared.keys.contains("assignedTo"))
+        XCTAssertTrue(cleared["assignedTo"] is NSNull, "null unassigns")
+        XCTAssertFalse(try body(nil).keys.contains("assignedTo"), "left out, the assignee stays as it is")
+
+        XCTAssertNil(AssigneeChange.from("u-1", to: "u-1"))
+        XCTAssertNil(AssigneeChange.from(nil, to: nil))
+        XCTAssertEqual(AssigneeChange.from(nil, to: "u-2"), .assign("u-2"))
+        XCTAssertEqual(AssigneeChange.from("u-1", to: nil), .unassign)
+    }
+
+    func testCreatePayloadSendsTheAssigneeAndNoTemplate() throws {
+        var payload = NewChangeRequestPayload(
+            shortDescription: "Fix", description: "d", projectId: 28, requestType: "rt", severity: "sv",
+            requestedBy: "u-1", createdBy: "u-1", ticketUrl: "")
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any])
+        XCTAssertNil(json["assignedTo"])
+        XCTAssertTrue(json["template"] is NSNull)
+        XCTAssertEqual((json["stage"] as? [Any])?.count, 0)
+
+        payload.assignedTo = "u-2"
+        json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any])
+        XCTAssertEqual(json["assignedTo"] as? String, "u-2")
+    }
+
+    func testWebURLForSharing() {
+        XCTAssertEqual(ChangeRequest.webURL(id: "1030", realm: "individual")?.absoluteString,
+                       "https://ai.bluefunda.com/individual/requests/requests/1030")
+        XCTAssertEqual(ChangeRequest.webURL(id: "7", realm: "trm")?.absoluteString,
+                       "https://ai.bluefunda.com/trm/requests/requests/7")
+        XCTAssertEqual(ChangeRequest.webURL(id: "7", realm: "a/b")?.absoluteString,
+                       "https://ai.bluefunda.com/a%2Fb/requests/requests/7", "one path segment each")
+        XCTAssertNil(ChangeRequest.webURL(id: "7", realm: " "))
+        XCTAssertNil(ChangeRequest.webURL(id: "", realm: "individual"))
     }
 
     func testUpdatePayloadSendsAChangedProjectAsANumber() throws {

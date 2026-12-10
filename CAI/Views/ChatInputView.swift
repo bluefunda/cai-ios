@@ -188,6 +188,9 @@ struct ChatInputView: View {
                 // like part of the composer but silently doesn't respond to taps.
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
+                // A tap anywhere in this frame is a tap on the input, not outside it
+                // (KeyboardDismissTapInstaller).
+                .background(KeyboardDismissTapExclusion())
             #endif
 
             HStack(alignment: .center, spacing: 6) {

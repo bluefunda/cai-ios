@@ -36,6 +36,7 @@ struct ChangeRequestDetailView: View {
                     commentService: services.commentService,
                     attachmentService: services.attachmentService,
                     crFileService: services.crFileService,
+                    githubService: services.githubService,
                     currentUserId: state.currentUserId
                 )
             }
@@ -119,6 +120,17 @@ private struct DetailBody: View {
                             .accessibilityIdentifier("requests.detail.askAI")
                         }
                     }
+                    // The request's web link, for anyone in the organization to open.
+                    if let url = state.services.flatMap({ ChangeRequest.webURL(id: cr.id, realm: $0.realm()) }) {
+                        ToolbarItem(placement: .primaryAction) {
+                            ShareLink(item: url, subject: Text(cr.requestNumber), message: Text(cr.title)) {
+                                Label("Share", systemImage: "square.and.arrow.up")
+                            }
+                            .help("Share a link to this request")
+                            .bfPointerHover()
+                            .accessibilityIdentifier("requests.detail.share")
+                        }
+                    }
                     ToolbarItem(placement: .primaryAction) {
                         moreMenu(cr)
                     }
@@ -191,6 +203,14 @@ private struct DetailBody: View {
                     onMove: { pendingMove = $0 }
                 ) { status in
                     Task { await model.setStatus(status) }
+                }
+
+                if let banner = model.mergeBanner {
+                    MergeStatusBanner(banner: banner, isRetrying: model.isRetryingMerge) {
+                        Task { await model.retryMerge() }
+                    }
+                    .padding(.horizontal, BFSpacing._4)
+                    .padding(.bottom, BFSpacing._2)
                 }
 
                 if let error = model.error {
@@ -314,6 +334,64 @@ private struct DetailBody: View {
         .disabled(model.isSaving)
         .bfPointerHover()
         .accessibilityIdentifier("requests.detail.more")
+    }
+}
+
+// MARK: - Merge Status
+
+/// Under the header of a request with a GitHub merge step (the web's MergeStatus): approved
+/// at the merge step says the linked pull requests are being merged; failed shows why in
+/// red, with Retry merge at the merge step. The screen's quiet refresh picks up the outcome.
+private struct MergeStatusBanner: View {
+    let banner: ChangeRequestDetailViewModel.MergeBanner
+    let isRetrying: Bool
+    let onRetry: () -> Void
+
+    var body: some View {
+        switch banner {
+        case .merging:
+            HStack(spacing: BFSpacing._2) {
+                ProgressView().controlSize(.small)
+                (Text("Merging… ").fontWeight(.semibold) + Text("The linked pull requests are being merged to main."))
+                    .font(RQFont.meta)
+                    .foregroundStyle(BFColor.statusBlueText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(BFSpacing._3)
+            .background(BFColor.statusBlueFill, in: RoundedRectangle(cornerRadius: BFRadius.row, style: .continuous))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("requests.detail.merging")
+        case .failed(let reasons, let canRetry):
+            HStack(alignment: .top, spacing: BFSpacing._3) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(BFColor.statusRedText)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(canRetry ? "The merge failed" : "Failed")
+                        .font(RQFont.meta.weight(.semibold))
+                    ForEach(reasons.isEmpty ? ["No reason was given."] : reasons, id: \.self) { reason in
+                        Text(reason)
+                            .font(RQFont.meta)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .foregroundStyle(BFColor.statusRedText)
+                Spacer(minLength: 0)
+                if canRetry {
+                    Button(isRetrying ? "Retrying…" : "Retry merge", action: onRetry)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .tint(BFColor.statusRedText)
+                        .disabled(isRetrying)
+                        .bfPointerHover()
+                        .accessibilityIdentifier("requests.detail.retryMerge")
+                }
+            }
+            .padding(BFSpacing._3)
+            .background(BFColor.statusRedFill, in: RoundedRectangle(cornerRadius: BFRadius.row, style: .continuous))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("requests.detail.mergeFailed")
+        }
     }
 }
 
@@ -453,6 +531,17 @@ private struct DetailsTab: View {
                     }
                     field("Requested by") {
                         OwnerBadge(name: changeRequest.createdByName, avatarURLString: changeRequest.createdByAvatarURL)
+                    }
+                    field("Assigned to") {
+                        if changeRequest.assignedToUserId != nil {
+                            HStack(spacing: 4) {
+                                RQAvatar(urlString: changeRequest.assignedToAvatarURL, size: 18)
+                                valueText(changeRequest.assignedToName.flatMap { $0.isBlank ? nil : $0 } ?? "Unknown")
+                            }
+                            .accessibilityElement(children: .combine)
+                        } else {
+                            Text("Unassigned").font(RQFont.body).foregroundStyle(.secondary)
+                        }
                     }
                     if let date = changeRequest.submittedAt {
                         field("Submitted") {
@@ -814,7 +903,8 @@ private struct StageMoveSheet: View {
 // MARK: - Approval Workflow
 
 /// The web's ChangeRequestWorkflow: each step with its state, approver, gate and
-/// decisions, and Approve/Reject on the current approval step.
+/// decisions, and Approve/Reject on the current approval step. A "GitHub merge" step (any
+/// position) merges the linked pull requests once approved.
 private struct WorkflowSection: View {
     let workflow: RQWorkflow
     @ObservedObject var model: ChangeRequestDetailViewModel
@@ -860,6 +950,11 @@ private struct WorkflowSection: View {
                 Text(step.title).font(RQFont.rowTitle)
                 badge(step.stateLabel, color: stateColor(step.state))
                 if step.isGate { badge("GitHub gate", color: BFColor.neutral400) }
+                // Approving it merges the linked pull requests (any position).
+                if step.isMergeStep {
+                    badge("GitHub merge", color: BFColor.neutral400)
+                        .accessibilityIdentifier("requests.workflow.mergeChip")
+                }
                 Spacer(minLength: 0)
             }
             let approver = [step.department, step.role].filter { !$0.isEmpty }.joined(separator: " · ")
@@ -900,6 +995,10 @@ private struct WorkflowSection: View {
                 .controlSize(.small)
                 .tint(BFColor.primary)
                 .disabled(model.isDeciding)
+            } else if step.state == "merging" {
+                Text("Merging… The linked pull requests are being merged to main.")
+                    .font(RQFont.meta)
+                    .foregroundStyle(.secondary)
             } else if step.isAwaitingDecision {
                 Text("Waiting for \(approverDescription(step)) to approve")
                     .font(RQFont.meta)
@@ -935,9 +1034,9 @@ private struct WorkflowSection: View {
 
     private func stateColor(_ state: String) -> Color {
         switch state {
-        case "current": return BFColor.primary
+        case "current", "merging": return BFColor.primary
         case "approved", "satisfied": return .green
-        case "rejected": return .red
+        case "rejected", "failed": return .red
         case "blocked": return .orange
         default: return BFColor.neutral400
         }

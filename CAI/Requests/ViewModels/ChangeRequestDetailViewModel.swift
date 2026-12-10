@@ -28,6 +28,10 @@ final class ChangeRequestDetailViewModel: ObservableObject {
     @Published private(set) var isDeciding = false
     /// The project's people, minus you — who the comment box offers to @mention.
     @Published private(set) var mentionCandidates: [ProjectTeamMember] = []
+    @Published private(set) var isRetryingMerge = false
+    /// A failed merge's reasons from its pull requests ("repo#n: why"), read only when the
+    /// request itself gives none.
+    @Published private(set) var mergePullErrors: [String] = []
 
     let changeRequestId: String
 
@@ -36,6 +40,8 @@ final class ChangeRequestDetailViewModel: ObservableObject {
     private let commentService: CommentServicing
     private let attachmentService: AttachmentServicing
     private let crFileService: CRFileServicing
+    /// Retry merge and a failed merge's pull request errors; nil leaves both out.
+    private let githubService: GitHubServicing?
     private let currentUserId: String?
 
     init(
@@ -45,6 +51,7 @@ final class ChangeRequestDetailViewModel: ObservableObject {
         commentService: CommentServicing,
         attachmentService: AttachmentServicing,
         crFileService: CRFileServicing,
+        githubService: GitHubServicing? = nil,
         currentUserId: String?
     ) {
         self.changeRequestId = changeRequestId
@@ -53,6 +60,7 @@ final class ChangeRequestDetailViewModel: ObservableObject {
         self.commentService = commentService
         self.attachmentService = attachmentService
         self.crFileService = crFileService
+        self.githubService = githubService
         self.currentUserId = currentUserId
     }
 
@@ -67,7 +75,7 @@ final class ChangeRequestDetailViewModel: ObservableObject {
 
     /// Something here is being saved, posted, uploaded or decided.
     var isBusy: Bool {
-        isLoading || isSaving || isPostingComment || isUploadingFile || isMovingStage || isDeciding
+        isLoading || isSaving || isPostingComment || isUploadingFile || isMovingStage || isDeciding || isRetryingMerge
     }
 
     /// Re-reads the request, its comments and its workflow without a loading state, so
@@ -87,6 +95,7 @@ final class ChangeRequestDetailViewModel: ObservableObject {
             return
         }
         if !isBusy { await loadWorkflow() }
+        await loadMergeErrors()
     }
 
     func load() async {
@@ -104,6 +113,7 @@ final class ChangeRequestDetailViewModel: ObservableObject {
         async let steps: Void = loadWorkflow()
         async let people: Void = loadMentionCandidates()
         _ = await (files, steps, people)
+        await loadMergeErrors()
         if !Task.isCancelled { hasLoaded = true }
     }
 
@@ -219,7 +229,8 @@ final class ChangeRequestDetailViewModel: ObservableObject {
         requestedBy: String?,
         ticketUrl: String?,
         projectId: String? = nil,
-        stageOwners: [Int: String]? = nil
+        stageOwners: [Int: String]? = nil,
+        assignedTo: AssigneeChange? = nil
     ) async {
         await performUpdate(ChangeRequestUpdatePayload(
             id: changeRequestId,
@@ -232,7 +243,8 @@ final class ChangeRequestDetailViewModel: ObservableObject {
             requestedBy: requestedBy,
             ticketUrl: ticketUrl,
             projectId: projectId,
-            stage: stageOwners.map(stagesWithOwners)
+            stage: stageOwners.map(stagesWithOwners),
+            assignedTo: assignedTo
         ))
     }
 
@@ -342,6 +354,59 @@ final class ChangeRequestDetailViewModel: ObservableObject {
             changeRequest = refreshed
         }
         return nil
+    }
+
+    // MARK: - GitHub Merge
+
+    /// Whether the request is at its template's merge step (see ChangeRequest.isAtMergeStep).
+    var isAtMergeStep: Bool { changeRequest?.isAtMergeStep(workflow: workflow) ?? false }
+
+    /// What shows under the header for a template with a merge step (the web's MergeStatus):
+    /// approved at the merge step is merging; failed shows why, with Retry merge at the
+    /// merge step. A failed request elsewhere shows only its reason.
+    enum MergeBanner: Equatable {
+        case merging
+        case failed(reasons: [String], canRetry: Bool)
+    }
+
+    var mergeBanner: MergeBanner? {
+        guard let changeRequest else { return nil }
+        if changeRequest.status == .approved { return isAtMergeStep ? .merging : nil }
+        guard changeRequest.status == .failed else { return nil }
+        let reasons = changeRequest.failureReason.map { [$0] } ?? mergePullErrors
+        return .failed(reasons: reasons, canRetry: isAtMergeStep && githubService != nil)
+    }
+
+    /// A failed merge with no reason of its own: the pull requests' merge errors instead.
+    func loadMergeErrors() async {
+        guard let githubService, let changeRequest, changeRequest.status == .failed,
+              changeRequest.failureReason == nil, isAtMergeStep else {
+            mergePullErrors = []
+            return
+        }
+        guard let pulls = try? await githubService.pullRequests(changeRequestId: changeRequestId) else { return }
+        mergePullErrors = pulls.compactMap { pull in
+            pull.mergeError.map { "\(pull.repoFullName)#\(pull.number): \($0)" }
+        }
+    }
+
+    /// Failed merge: POST merge-retry, then show where the request is now.
+    func retryMerge() async {
+        guard let githubService, !isRetryingMerge else { return }
+        isRetryingMerge = true
+        error = nil
+        do {
+            _ = try await githubService.retryMerge(changeRequestId: changeRequestId)
+            savedChanges += 1
+        } catch {
+            self.error = GitHubIntegration.errorMessage(error, fallback: "Couldn’t retry the merge.")
+        }
+        if let refreshed = try? await changeRequestService.changeRequest(id: changeRequestId) {
+            changeRequest = refreshed
+        }
+        await loadWorkflow()
+        await loadMergeErrors()
+        isRetryingMerge = false
     }
 
     private func performUpdate(_ payload: ChangeRequestUpdatePayload) async {

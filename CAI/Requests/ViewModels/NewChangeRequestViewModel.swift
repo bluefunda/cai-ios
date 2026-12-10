@@ -11,28 +11,33 @@ struct NewRequestFormSources {
     /// The organization's "Approvals for every request" switch: when on, the backend
     /// refuses a request without a template.
     var workflowSettings: () async throws -> RQWorkflowSettings
+    /// The AI's name for the request, from its description (empty when it has none).
+    var suggestTitle: (_ description: String) async throws -> String
 
     init(
         templates: @escaping () async throws -> [RQRequestTemplate] = { [] },
         teams: @escaping () async throws -> [RQAdminTeam] = { [] },
         applications: @escaping () async throws -> [ChangeRequestPlatform] = { [] },
         systems: @escaping (_ appId: String) async throws -> [RQSAPSystem] = { _ in [] },
-        workflowSettings: @escaping () async throws -> RQWorkflowSettings = { RQWorkflowSettings(enforceWorkflow: false) }
+        workflowSettings: @escaping () async throws -> RQWorkflowSettings = { RQWorkflowSettings(enforceWorkflow: false) },
+        suggestTitle: @escaping (_ description: String) async throws -> String = { _ in "" }
     ) {
         self.templates = templates
         self.teams = teams
         self.applications = applications
         self.systems = systems
         self.workflowSettings = workflowSettings
+        self.suggestTitle = suggestTitle
     }
 
-    init(admin: AdminServicing) {
+    init(admin: AdminServicing, suggestTitle: @escaping (_ description: String) async throws -> String = { _ in "" }) {
         self.init(
             templates: { try await admin.templates() },
             teams: { try await admin.teams(search: "") },
             applications: { try await admin.applications() },
             systems: { try await admin.systems(appId: $0) },
-            workflowSettings: { try await admin.workflowSettings() }
+            workflowSettings: { try await admin.workflowSettings() },
+            suggestTitle: suggestTitle
         )
     }
 }
@@ -56,6 +61,45 @@ struct StageOwnerChoice: Identifiable, Hashable {
 
 @MainActor
 final class NewChangeRequestViewModel: ObservableObject {
+    /// The template picker (and with it the Stages section) is hidden for now: requests go
+    /// in without a template or stages. The code stays; flip this to bring it back.
+    nonisolated static let templatesEnabled = false
+    /// The optional "Request number" field is hidden for now too: requests go in with an
+    /// empty number (the backend assigns one). Flip this to bring it back.
+    nonisolated static let requestNumberEnabled = false
+    /// The "Request name" field is hidden too, as on the web: Description comes first and
+    /// the name is made on Create (see `nameForCreate`). Flip this to bring it back.
+    nonisolated static let requestNameEnabled = false
+    /// How long Create waits for the AI's name before falling back (the web's 8 s).
+    nonisolated static let titleSuggestionTimeout: Duration = .seconds(8)
+
+    /// Priority and Type start on these (matched by name, ignoring case) when the lists
+    /// have them; a list without one leaves its field empty.
+    nonisolated static let defaultPriorityName = "Medium"
+    nonisolated static let defaultTypeName = "Enhancement"
+
+    /// The id in `options` whose name is `name`, trimmed and ignoring case.
+    nonisolated static func defaultId<Option>(named name: String, in options: [Option],
+                                              id: (Option) -> String, label: (Option) -> String) -> String? {
+        let wanted = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return options.first {
+            label($0).trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(wanted) == .orderedSame
+        }.map(id)
+    }
+
+    private var defaultSeverityId: String? {
+        Self.defaultId(named: Self.defaultPriorityName, in: severities, id: \.id, label: \.type)
+    }
+    private var defaultRequestTypeId: String? {
+        Self.defaultId(named: Self.defaultTypeName, in: requestTypes, id: \.id, label: \.type)
+    }
+
+    /// Fills Priority and Type with their defaults, only where still empty.
+    private func applyDefaultClassification() {
+        if selectedSeverityId == nil { selectedSeverityId = defaultSeverityId }
+        if selectedRequestTypeId == nil { selectedRequestTypeId = defaultRequestTypeId }
+    }
+
     @Published var requestName = ""
     @Published var description = ""
     @Published var selectedProjectId: String? {
@@ -68,6 +112,8 @@ final class NewChangeRequestViewModel: ObservableObject {
     @Published var selectedRequestTypeId: String?
     @Published var selectedSeverityId: String?
     @Published var selectedOwnerId: String?
+    /// Who the request is assigned to; optional, nobody by default.
+    @Published var selectedAssigneeId: String?
     @Published var ticketUrl = ""
     @Published var requestNumber = ""
 
@@ -135,8 +181,14 @@ final class NewChangeRequestViewModel: ObservableObject {
     private var systemsAppId: String?
 
     /// Approvals for every request are on, so a template must be chosen (the backend
-    /// answers 422 template_required otherwise).
+    /// answers 422 template_required otherwise). Only asked for while templates are offered.
     @Published private(set) var templateRequired = false
+    /// Whether the form offers a template (see `templatesEnabled`); tests turn it on.
+    let offersTemplates: Bool
+    /// Whether the form offers a request number (see `requestNumberEnabled`); tests turn it on.
+    let offersRequestNumber: Bool
+    /// Whether the form offers a request name (see `requestNameEnabled`); tests turn it on.
+    let offersRequestName: Bool
     @Published private(set) var isLoadingOptions = false
     @Published private(set) var isSubmitting = false
     @Published var error: String?
@@ -180,7 +232,10 @@ final class NewChangeRequestViewModel: ObservableObject {
         lockedProjectId: String? = nil,
         draftStore: NewRequestDraftStore? = nil,
         githubService: GitHubServicing? = nil,
-        onGitHubIssueNotice: ((_ changeRequestId: String, _ notice: String) -> Void)? = nil
+        onGitHubIssueNotice: ((_ changeRequestId: String, _ notice: String) -> Void)? = nil,
+        offersTemplates: Bool = NewChangeRequestViewModel.templatesEnabled,
+        offersRequestNumber: Bool = NewChangeRequestViewModel.requestNumberEnabled,
+        offersRequestName: Bool = NewChangeRequestViewModel.requestNameEnabled
     ) {
         self.changeRequestService = changeRequestService
         self.projectService = projectService
@@ -191,18 +246,22 @@ final class NewChangeRequestViewModel: ObservableObject {
         self.draftStore = draftStore
         self.githubService = githubService
         self.onGitHubIssueNotice = onGitHubIssueNotice
+        self.offersTemplates = offersTemplates
+        self.offersRequestNumber = offersRequestNumber
+        self.offersRequestName = offersRequestName
     }
 
     /// Matches the real web form's own required-field set exactly (see the trm-ios plan's
     /// field-scope table). The ticket link is no longer on the form; it's sent empty.
     var isValid: Bool {
-        !requestName.trimmingCharacters(in: .whitespaces).isEmpty
+        // Without the name field, a missing name is made on Create.
+        (!offersRequestName || !requestName.trimmingCharacters(in: .whitespaces).isEmpty)
             && !description.trimmingCharacters(in: .whitespaces).isEmpty
             && selectedProjectId != nil
             && selectedRequestTypeId != nil
             && selectedSeverityId != nil
             && selectedOwnerId != nil
-            && (!templateRequired || selectedTemplateId != nil)
+            && (!offersTemplates || !templateRequired || selectedTemplateId != nil)
     }
 
     var selectedTemplate: RQRequestTemplate? { templates.first { $0.id == selectedTemplateId } }
@@ -302,9 +361,11 @@ final class NewChangeRequestViewModel: ObservableObject {
         draft.requestNumber = requestNumber
         draft.ticketUrl = ticketUrl
         draft.projectId = selectedProjectId
-        draft.requestTypeId = selectedRequestTypeId
-        draft.severityId = selectedSeverityId
+        // A default isn't the user's choice: it refills on open, and alone doesn't make a draft.
+        draft.requestTypeId = selectedRequestTypeId == defaultRequestTypeId ? nil : selectedRequestTypeId
+        draft.severityId = selectedSeverityId == defaultSeverityId ? nil : selectedSeverityId
         draft.ownerId = selectedOwnerId
+        draft.assigneeId = selectedAssigneeId
         draft.templateId = selectedTemplateId
         draft.teamId = selectedTeamId
         draft.stageOwners = Dictionary(stages.compactMap { stage in stage.ownerId.map { (stage.order, $0) } },
@@ -351,6 +412,8 @@ final class NewChangeRequestViewModel: ObservableObject {
         selectedRequestTypeId = nil
         selectedSeverityId = nil
         selectedOwnerId = users.contains(where: { $0.id == currentUserId }) ? currentUserId : nil
+        applyDefaultClassification()
+        selectedAssigneeId = nil
         selectedTemplateId = nil
         selectedTeamId = nil
         selectedPlatformIds = []
@@ -382,7 +445,8 @@ final class NewChangeRequestViewModel: ObservableObject {
     private func apply(_ draft: NewRequestDraft) {
         requestName = draft.requestName
         description = draft.description
-        requestNumber = draft.requestNumber
+        // A hidden field restores nothing, so a saved number isn't sent unseen.
+        if offersRequestNumber { requestNumber = draft.requestNumber }
         ticketUrl = draft.ticketUrl
         if lockedProjectId == nil, let id = draft.projectId, projects.contains(where: { $0.id == id }) {
             selectedProjectId = id
@@ -390,9 +454,10 @@ final class NewChangeRequestViewModel: ObservableObject {
         selectedRequestTypeId = draft.requestTypeId.flatMap { id in requestTypes.contains { $0.id == id } ? id : nil }
         selectedSeverityId = draft.severityId.flatMap { id in severities.contains { $0.id == id } ? id : nil }
         if let id = draft.ownerId, users.contains(where: { $0.id == id }) { selectedOwnerId = id }
+        selectedAssigneeId = draft.assigneeId.flatMap { id in users.contains { $0.id == id } ? id : nil }
         selectedTeamId = draft.teamId.flatMap { id in teams.contains { $0.id == id } ? id : nil }
         if draft.createGitHubIssue { pendingGitHubIssueRepoId = draft.githubIssueRepoId ?? "" }
-        if let id = draft.templateId, templates.contains(where: { $0.id == id }) {
+        if offersTemplates, let id = draft.templateId, templates.contains(where: { $0.id == id }) {
             selectedTemplateId = id
             for (order, ownerId) in draft.stageOwners { setOwner(ownerId, for: order) }
         }
@@ -426,19 +491,71 @@ final class NewChangeRequestViewModel: ObservableObject {
             self.error = error.localizedDescription
         }
         // The optional sections: a list that fails to load leaves its section empty rather
-        // than blocking the required fields.
-        async let t = try? sources.templates()
-        async let tm = try? sources.teams()
-        async let w = try? sources.workflowSettings()
-        let (loadedTemplates, loadedTeams, settings) = await (t, tm, w)
-        // Unknown (the read failed) counts as off: the backend still has the final say.
-        templateRequired = settings?.enforceWorkflow ?? false
-        templates = loadedTemplates ?? []
-        teams = loadedTeams ?? []
+        // than blocking the required fields. Without templates on offer none of them load.
+        if offersTemplates {
+            async let t = try? sources.templates()
+            async let tm = try? sources.teams()
+            async let w = try? sources.workflowSettings()
+            let (loadedTemplates, loadedTeams, settings) = await (t, tm, w)
+            // Unknown (the read failed) counts as off: the backend still has the final say.
+            templateRequired = settings?.enforceWorkflow ?? false
+            templates = loadedTemplates ?? []
+            teams = loadedTeams ?? []
+        }
         // Platforms aren't offered any more (as on the web), so none load and a request
         // goes in with none; a restored draft's platforms find nothing to match.
         isLoadingOptions = false
         restoreDraft()
+        // After the draft, so a restored choice wins.
+        applyDefaultClassification()
+    }
+
+    // MARK: - Name on Create
+
+    /// The request's name: one already given (an assistant answer's title, a restored
+    /// draft's, or typed) is kept with no AI call; otherwise the AI's suggestion from the
+    /// description, waited for at most `titleSuggestionTimeout`, else `fallbackTitle`.
+    func nameForCreate() async -> String {
+        let given = requestName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !given.isEmpty { return given }
+        let text = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        let suggest = sources.suggestTitle
+        let suggested = await Self.firstValue(within: Self.titleSuggestionTimeout) { try await suggest(text) }
+        let title = (suggested ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return title.isEmpty ? Self.fallbackTitle(from: text) : title
+    }
+
+    /// `work`'s result, or nil when it fails or takes longer than `limit`.
+    nonisolated static func firstValue(within limit: Duration,
+                                       _ work: @escaping () async throws -> String) async -> String? {
+        await withTaskGroup(of: String?.self) { group in
+            group.addTask { try? await work() }
+            group.addTask {
+                try? await Task.sleep(for: limit)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+    }
+
+    /// The name when the AI gives none, as the web's titleFromDescription: the
+    /// description's first non-empty line, its first sentence (split after . ! ?) without
+    /// the closing punctuation, at most 8 words ("…" when cut) and 80 characters.
+    nonisolated static func fallbackTitle(from description: String) -> String {
+        let firstLine = description.trimmingCharacters(in: .whitespacesAndNewlines)
+            .components(separatedBy: "\n")
+            .first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? ""
+        var sentence = firstLine
+        if let end = firstLine.range(of: #"[.!?]\s"#, options: .regularExpression) {
+            sentence = String(firstLine[..<firstLine.index(after: end.lowerBound)])
+        }
+        sentence = sentence.trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: #"[.!?]+$"#, with: "", options: .regularExpression)
+        let words = sentence.split(whereSeparator: \.isWhitespace)
+        let short = words.prefix(8).joined(separator: " ") + (words.count > 8 ? "…" : "")
+        return short.count > 80 ? String(short.prefix(79)) + "…" : short
     }
 
     private func loadSystems(appId: String) async {
@@ -449,7 +566,8 @@ final class NewChangeRequestViewModel: ObservableObject {
         if !systems.contains(where: { $0.id == selectedSystemId }) { selectedSystemId = nil }
     }
 
-    func makePayload() -> NewChangeRequestPayload? {
+    /// `name` overrides the typed name (the one Create made without the field).
+    func makePayload(name: String? = nil) -> NewChangeRequestPayload? {
         guard isValid,
               let projectId = selectedProjectId.flatMap(Int.init),
               let requestType = selectedRequestTypeId,
@@ -459,7 +577,7 @@ final class NewChangeRequestViewModel: ObservableObject {
         else { return nil }
 
         var payload = NewChangeRequestPayload(
-            shortDescription: requestName.trimmingCharacters(in: .whitespaces),
+            shortDescription: (name ?? requestName).trimmingCharacters(in: .whitespaces),
             description: description.trimmingCharacters(in: .whitespaces),
             projectId: projectId,
             requestType: requestType,
@@ -469,14 +587,19 @@ final class NewChangeRequestViewModel: ObservableObject {
             ticketUrl: ticketUrl.trimmingCharacters(in: .whitespaces)
         )
         payload.platform = selectedPlatforms
-        payload.template = selectedTemplateId
-        payload.stage = stages.enumerated().map { index, stage in
-            NewChangeRequestPayload.Stage(
-                order: stage.order, description: stage.description, statusCode: stage.statusCode,
-                qaDeploy: stage.qaDeploy, owner: stage.ownerId, current: index == 0,
-                updatedBy: currentUserId)
+        // Without templates on offer a request goes in with no template and no stages.
+        if offersTemplates {
+            payload.template = selectedTemplateId
+            payload.stage = stages.enumerated().map { index, stage in
+                NewChangeRequestPayload.Stage(
+                    order: stage.order, description: stage.description, statusCode: stage.statusCode,
+                    qaDeploy: stage.qaDeploy, owner: stage.ownerId, current: index == 0,
+                    updatedBy: currentUserId)
+            }
         }
-        payload.requestId = requestNumber.trimmingCharacters(in: .whitespaces)
+        payload.assignedTo = selectedAssigneeId
+        // Empty without the field, as the payload sends when no number was typed.
+        if offersRequestNumber { payload.requestId = requestNumber.trimmingCharacters(in: .whitespaces) }
         if hasGitPlatform {
             payload.repo = selectedRepo
             payload.deploymentBranches = [qaBranch, prdBranch].map {
@@ -491,11 +614,15 @@ final class NewChangeRequestViewModel: ObservableObject {
     }
 
     func submit() async -> ChangeRequest? {
-        guard let payload = makePayload() else { return nil }
+        guard isValid, !isSubmitting else { return nil }
 
         isSubmitting = true
         error = nil
         defer { isSubmitting = false }
+
+        // The button shows its busy state while the name is made.
+        let name = await nameForCreate()
+        guard let payload = makePayload(name: name) else { return nil }
 
         let created: ChangeRequest
         do {

@@ -108,21 +108,47 @@ final class RequestsScreenshotTests: CAIUITests {
         try super.setUpWithError()
     }
 
-    /// Switches to the Requests space and opens its Requests list. Switching space closes
-    /// the iPhone drawer, so it's opened again for the destination row.
+    /// Switches to the Requests space and opens its Requests list. On iPhone the space is
+    /// switched from the bottom bar (cai-ios#508) and Requests is that space's default
+    /// destination, so the list is already showing; on iPad the feature rail does it.
     @MainActor
     private func openRequestsList() {
-        openSidebarIfNeeded()
-        let requestsSpace = app.descendants(matching: .any)["sidebar.space.requests"].firstMatch
-        XCTAssertTrue(requestsSpace.waitForExistence(timeout: 10), "Requests space missing — check the fixtures flags")
-        requestsSpace.tap()
-        sleep(1) // the drawer's close animation
-        let requestsRow = app.descendants(matching: .any)["sidebar.destination.requests"].firstMatch
-        if requestsRow.waitForExistence(timeout: 3), !requestsRow.isHittable {
-            openSidebarIfNeeded()
+        let bottomBar = app.descendants(matching: .any)["bottombar.space.requests"].firstMatch
+        // The bar hides while a keyboard is up, and chat focuses its composer at launch. The
+        // simulator may report no software keyboard (hardware keyboard attached) while the app
+        // still treats the composer as focused, so don't rely on `keyboards`: if the bar isn't
+        // there, take focus away by opening and closing the drawer (opening it resigns the
+        // composer), then look again.
+        if !bottomBar.waitForExistence(timeout: 5) {
+            dismissKeyboardIfNeeded()
+            let hamburger = app.buttons["hamburgerButton"]
+            if hamburger.waitForExistence(timeout: 5) {
+                hamburger.tap()
+                sleep(1)
+                // Tap the dimmed area to close the drawer.
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
+                sleep(1)
+            }
         }
-        if requestsRow.waitForExistence(timeout: 3), requestsRow.isHittable { requestsRow.tap() }
-        closeSidebarIfNeeded()
+        if bottomBar.waitForExistence(timeout: 10) {
+            bottomBar.tap()
+            sleep(1)
+            // The Requests space reopens on the destination it was last left on, and an
+            // earlier test in the same simulator may have left it elsewhere: go to the
+            // Requests list through the drawer if it isn't showing.
+            if !app.descendants(matching: .any)["requests.crRow.32"].firstMatch.waitForExistence(timeout: 4) {
+                openSidebarIfNeeded()
+                let requestsRow = app.descendants(matching: .any)["sidebar.destination.requests"].firstMatch
+                if requestsRow.waitForExistence(timeout: 5), requestsRow.isHittable { requestsRow.tap() }
+                closeSidebarIfNeeded()
+            }
+            return
+        }
+        // iPad and Mac: the feature rail lists Requests directly (cai-ios#510).
+        let rail = app.descendants(matching: .any)["rail.requests.requests"].firstMatch
+        XCTAssertTrue(rail.waitForExistence(timeout: 10), "Requests missing from the rail — check the fixtures flags")
+        rail.tap()
+        sleep(1)
     }
 
     @MainActor

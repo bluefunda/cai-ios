@@ -15,6 +15,7 @@ struct NewRequestDraft: Codable, Equatable {
     var requestTypeId: String?
     var severityId: String?
     var ownerId: String?
+    var assigneeId: String?
     var templateId: String?
     var teamId: String?
     /// Stage owners by stage order.
@@ -34,7 +35,8 @@ struct NewRequestDraft: Codable, Equatable {
     /// Worth keeping: something the user typed or chose. The project and owner fill in on
     /// their own, so they don't count.
     var hasContent: Bool {
-        [requestName, description, requestNumber, ticketUrl, requestTypeId ?? "", severityId ?? "", templateId ?? ""]
+        [requestName, description, requestNumber, ticketUrl, requestTypeId ?? "", severityId ?? "", assigneeId ?? "",
+         templateId ?? ""]
             .contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 }

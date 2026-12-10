@@ -77,7 +77,7 @@ final class RequestsLiveLifecycleTests: XCTestCase {
             RQTemplateStage(description: $0, department: "Eng", role: "Developer")
         }
         try await AdminService(client: client).createTemplate(
-            RQTemplatePayload(name: name, requireApproval: false, stages: stages, createdBy: Self.me))
+            RQTemplatePayload(name: name, stages: stages, createdBy: Self.me))
         return name
     }
 
@@ -172,29 +172,34 @@ final class RequestsLiveLifecycleTests: XCTestCase {
         XCTAssertEqual(String(data: file.data, encoding: .utf8), "release notes \(suffix)")
     }
 
-    func test_techTemplateWithGateSurvivesSaveAndEdit() async throws {
+    /// A merge step makes the template tech with approvals (workflow.MergeTemplate), survives
+    /// an edit, and Delete archives the template.
+    func test_mergeStepTemplateSurvivesSaveEditAndDelete() async throws {
         let admin = AdminService(client: client)
-        let name = "Tech \(UUID().uuidString.prefix(6))"
-        var gate = RQTemplateStage(description: "Merged to main", department: "Eng", role: "Developer")
-        gate.type = .githubGate
-        gate.gate.minApprovals = 2
-        let stages = [RQTemplateStage(description: "Build", department: "Eng", role: "Developer"), gate]
-        try await admin.createTemplate(RQTemplatePayload(name: name, kind: .tech, stages: stages, createdBy: Self.me))
+        let name = "Merge \(UUID().uuidString.prefix(6))"
+        let stages = [RQTemplateStage(description: "Build"),
+                      RQTemplateStage(description: "Merge to main", mergesPullRequests: true),
+                      RQTemplateStage(description: "Release")]
+        try await admin.createTemplate(RQTemplatePayload(name: name, stages: stages, createdBy: Self.me))
 
         let all = try await admin.templates()
         let saved = try XCTUnwrap(all.first { $0.name == name })
-        XCTAssertEqual(saved.kind, .tech)
-        XCTAssertEqual(saved.workflow.map(\.type), [.approval, .githubGate])
-        XCTAssertEqual(saved.workflow.last?.gate.minApprovals, 2)
+        XCTAssertEqual(saved.kind, .tech, "the backend makes a merge template tech")
+        XCTAssertTrue(saved.requireApproval, "and requires approvals")
+        XCTAssertEqual(saved.mergeStepIndex, 1)
+        XCTAssertEqual(saved.createdBy, Self.me)
 
-        // Edited as the form does: loaded, one field changed, saved with what was read.
+        // Edited as the form does: loaded, reordered, saved with what was read.
         var edited = saved.workflow
-        edited[0].description = "Build and test"
-        try await admin.updateTemplate(id: saved.id, RQTemplatePayload(name: name, kind: saved.kind, stages: edited, createdBy: Self.me))
+        edited.move(fromOffsets: IndexSet(integer: 1), toOffset: 3)
+        try await admin.updateTemplate(id: saved.id, RQTemplatePayload(name: name, stages: edited, createdBy: Self.me))
         let reloaded = try await admin.template(id: saved.id)
-        XCTAssertEqual(reloaded?.kind, .tech, "an edit no longer turns a tech template standard")
-        XCTAssertEqual(reloaded?.workflow.last?.type, .githubGate, "and keeps its gate step")
-        XCTAssertEqual(reloaded?.workflow.first?.description, "Build and test")
+        XCTAssertEqual(reloaded?.workflow.map(\.description), ["Build", "Release", "Merge to main"])
+        XCTAssertEqual(reloaded?.mergeStepIndex, 2, "the merge moved with its step")
+
+        try await admin.deleteTemplate(id: saved.id)
+        let afterDelete = try await admin.template(id: saved.id)
+        XCTAssertEqual(afterDelete?.isActive, false, "deleting archives it")
     }
 
     func test_releaseSettingsSaveAndReadBack() async throws {
@@ -265,10 +270,11 @@ final class RequestsLiveLifecycleTests: XCTestCase {
         try XCTSkipIf(settings.enforceWorkflow, "approvals are on for every request; turn the switch off to test per template")
         let suffix = String(UUID().uuidString.prefix(6))
         let stages = ["Build", "Review", "Done"].map { RQTemplateStage(description: $0, department: "Eng", role: "Developer") }
-        try await admin.createTemplate(RQTemplatePayload(name: "Approved \(suffix)", requireApproval: true,
-                                                         stages: stages, createdBy: Self.me))
-        try await admin.createTemplate(RQTemplatePayload(name: "Free \(suffix)", requireApproval: false,
-                                                         stages: stages, createdBy: Self.me))
+        // A merge step is what makes a template require approvals now (workflow.MergeTemplate).
+        var merging = stages
+        merging[2].mergesPullRequests = true
+        try await admin.createTemplate(RQTemplatePayload(name: "Approved \(suffix)", stages: merging, createdBy: Self.me))
+        try await admin.createTemplate(RQTemplatePayload(name: "Free \(suffix)", stages: stages, createdBy: Self.me))
         let all = try await admin.templates()
         let approved = try XCTUnwrap(all.first { $0.name == "Approved \(suffix)" })
         XCTAssertTrue(approved.requireApproval)

@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// Ported from trm-ios, with the web create form's fields (createUpdateChangeRequestForm):
-/// the required set, then the optional request number and a template whose stages each
-/// get an owner.
+/// the required set, an optional assignee, then the optional request number and a template
+/// whose stages each get an owner. As on the web, the name, request number and template are
+/// hidden for now: Create names the request from its description (see `nameForCreate`).
 ///
 /// Owns its view model (`@StateObject`): the presenting sheet's content closure can run
 /// again while the sheet is up, and a re-created model would wipe what was typed.
@@ -38,23 +39,27 @@ struct NewChangeRequestView: View {
                     }
                 }
 
+                // No headings, as on the web: Description and Project, then the classification.
                 Section {
-                    TextField(required: "Request name", text: $model.requestName)
-                    TextField(required: "Description", text: $model.description, axis: .vertical)
+                    // Hidden for now (NewChangeRequestViewModel.requestNameEnabled): Create
+                    // makes the name from the description.
+                    if model.offersRequestName {
+                        TextField(required: "Request name", text: $model.requestName)
+                    }
+                    TextField(required: "Describe this change request", text: $model.description, axis: .vertical)
                         .lineLimit(3...8)
                         .formMultilineField()
-                    TextField("Request number (optional)", text: $model.requestNumber)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("requests.new.requestNumber")
-                } header: {
-                    Text("Request")
-                }
-
-                Section("Project") {
+                        .accessibilityIdentifier("requests.new.description")
+                    // Hidden for now (NewChangeRequestViewModel.requestNumberEnabled).
+                    if model.offersRequestNumber {
+                        TextField("Request number (optional)", text: $model.requestNumber)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .accessibilityIdentifier("requests.new.requestNumber")
+                    }
                     if model.lockedProjectId != nil {
-                        Text(model.projects.first { $0.id == model.lockedProjectId }?.name ?? "—")
-                            .foregroundStyle(.secondary)
+                        LabeledContent("Project",
+                                       value: model.projects.first { $0.id == model.lockedProjectId }?.name ?? "—")
                     } else {
                         Picker(required: "Project", selection: $model.selectedProjectId) {
                             Text("Select…").tag(String?.none)
@@ -65,7 +70,7 @@ struct NewChangeRequestView: View {
                     }
                 }
 
-                Section("Classification") {
+                Section {
                     Picker(required: "Type", selection: $model.selectedRequestTypeId) {
                         Text("Select…").tag(String?.none)
                         ForEach(model.requestTypes) { option in
@@ -84,9 +89,13 @@ struct NewChangeRequestView: View {
                             Text(user.name).tag(String?.some(user.id))
                         }
                     }
+                    AssigneePicker(selection: $model.selectedAssigneeId, users: model.users)
                 }
 
-                StagesSection(model: model)
+                // Hidden for now (NewChangeRequestViewModel.templatesEnabled).
+                if model.offersTemplates {
+                    StagesSection(model: model)
+                }
             }
             .navigationTitle("New request")
             .navigationBarTitleDisplayMode(.inline)

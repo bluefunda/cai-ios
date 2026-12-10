@@ -413,6 +413,43 @@ final class MockGitHubService: GitHubServicing {
         return try addIssueResult.get()
     }
     func unlinkIssue(changeRequestId: String, linkId: String) async throws { if let unlinkError { throw unlinkError } }
+
+    var repoIssuesResult: Result<[GitHubPickerItem], Error> = .success([])
+    var repoPullsResult: Result<[GitHubPickerItem], Error> = .success([])
+    var pullRequestsResult: Result<[GitHubPullRequestLink], Error> = .success([])
+    var linkPullRequestResult: Result<GitHubPullRequestLink?, Error> = .success(nil)
+    var unlinkPullRequestError: Error?
+    var retryMergeResult: Result<String?, Error> = .success("approved")
+    private(set) var pickerQueries: [(kind: String, repoId: String, query: String)] = []
+    private(set) var linkedPulls: [PullRequestLinkPayload] = []
+    private(set) var unlinkedPulls: [String] = []
+    private(set) var retryMergeCalls = 0
+    private(set) var pullRequestsCalls = 0
+
+    func repoIssues(projectId: String, repoId: String, query: String) async throws -> [GitHubPickerItem] {
+        pickerQueries.append(("issues", repoId, query))
+        return try repoIssuesResult.get()
+    }
+    func repoPulls(projectId: String, repoId: String, query: String) async throws -> [GitHubPickerItem] {
+        pickerQueries.append(("pulls", repoId, query))
+        return try repoPullsResult.get()
+    }
+    func pullRequests(changeRequestId: String) async throws -> [GitHubPullRequestLink] {
+        pullRequestsCalls += 1
+        return try pullRequestsResult.get()
+    }
+    func linkPullRequest(changeRequestId: String, _ payload: PullRequestLinkPayload) async throws -> GitHubPullRequestLink? {
+        linkedPulls.append(payload)
+        return try linkPullRequestResult.get()
+    }
+    func unlinkPullRequest(changeRequestId: String, linkId: String) async throws {
+        if let unlinkPullRequestError { throw unlinkPullRequestError }
+        unlinkedPulls.append(linkId)
+    }
+    func retryMerge(changeRequestId: String) async throws -> String? {
+        retryMergeCalls += 1
+        return try retryMergeResult.get()
+    }
 }
 
 @MainActor
@@ -720,7 +757,8 @@ final class GitHubViewModelTests: XCTestCase {
             sources: NewRequestFormSources(templates: { templates }),
             currentUserId: "u-1",
             githubService: service,
-            onGitHubIssueNotice: notice
+            onGitHubIssueNotice: notice,
+            offersTemplates: true
         )
     }
 

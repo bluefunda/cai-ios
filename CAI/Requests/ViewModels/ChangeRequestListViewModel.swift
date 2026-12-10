@@ -33,6 +33,23 @@ struct ChangeRequestAdvancedFilters: Equatable {
     }
 }
 
+/// One active Owner / Assignee / Priority / Type filter, shown under the search field as a
+/// removable chip. Status and the Active/Archive tab have their own controls.
+struct ActiveFilterChip: Identifiable, Equatable {
+    enum Field: CaseIterable { case owner, assignee, priority, type }
+    let field: Field
+    let label: String
+    var id: Field { field }
+}
+
+/// What the list shows when nothing is left to show.
+enum ChangeRequestEmptyState: Equatable {
+    /// A filtered text search found nothing: offer to search all requests.
+    case searchAll
+    case noSearchResults
+    case noFilterMatches
+}
+
 @MainActor
 final class ChangeRequestListViewModel: ObservableObject {
     @Published private(set) var changeRequests: [ChangeRequest] = []
@@ -92,29 +109,113 @@ final class ChangeRequestListViewModel: ObservableObject {
     }
 
     /// How the search box maps onto the backend's facets: digits look up one request by
-    /// id; other text searches title and description. A display number like "CR-1030"
-    /// isn't searchable server-side, so it stays an in-memory filter on loaded rows.
+    /// id; other text goes as `description`, which the server matches against the title
+    /// and the request number (so "CR-1030" finds its request too), not the description.
     static func serverSearch(for text: String) -> (description: String, id: String?) {
         let query = text.trimmingCharacters(in: .whitespaces)
         if query.isEmpty { return ("", nil) }
         if query.allSatisfy(\.isNumber) { return ("", query) }
-        if query.range(of: #"^[A-Za-z]+-\d+$"#, options: .regularExpression) != nil { return ("", nil) }
         return (query, nil)
+    }
+
+    /// A search for one request by its number: digits (the id) or a display number like
+    /// "CR-1030". It looks across every request, so it's sent with no filters at all.
+    static func isNumberSearch(_ text: String) -> Bool {
+        let query = text.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return false }
+        return query.allSatisfy(\.isNumber)
+            || query.range(of: #"^[A-Za-z]+-\d+$"#, options: .regularExpression) != nil
+    }
+
+    var isNumberSearch: Bool { Self.isNumberSearch(searchText) }
+
+    /// A filtered text search that found nothing: the empty state offers to search all
+    /// requests instead (the filters cleared, the search kept). The starting "Me" owner and
+    /// assignee count as filters.
+    var offersSearchAllRequests: Bool {
+        !searchText.trimmingCharacters(in: .whitespaces).isEmpty && !isNumberSearch
+            && isFiltered && filteredChangeRequests.isEmpty
+    }
+
+    /// The list's empty state (list and board alike), or nil while there are rows.
+    var emptyState: ChangeRequestEmptyState? {
+        guard filteredChangeRequests.isEmpty else { return nil }
+        if offersSearchAllRequests { return .searchAll }
+        return searchText.trimmingCharacters(in: .whitespaces).isEmpty ? .noFilterMatches : .noSearchResults
+    }
+
+    // MARK: Active filter chips
+
+    /// Names for the ids the Filter sheet picked (people, priorities, types), so chips can
+    /// show them. Kept as the sheet applies; ids aren't renamed by anything else.
+    @Published private(set) var filterLabels: [String: String] = [:]
+
+    func rememberFilterLabels(_ labels: [String: String]) {
+        filterLabels.merge(labels) { _, new in new }
+    }
+
+    var activeFilterChips: [ActiveFilterChip] {
+        Self.chips(for: advancedFilters, labels: filterLabels)
+    }
+
+    /// Owner and Assignee as Me or a person (Anyone shows nothing), then Priority and Type.
+    static func chips(for filters: ChangeRequestAdvancedFilters, labels: [String: String]) -> [ActiveFilterChip] {
+        func person(_ isMe: Bool, _ id: String?) -> String? {
+            if isMe { return "Me" }
+            return id.map { labels[$0] ?? "Someone" }
+        }
+        var chips: [ActiveFilterChip] = []
+        if let owner = person(filters.ownerIsMe, filters.ownerId) {
+            chips.append(ActiveFilterChip(field: .owner, label: "Owner: \(owner)"))
+        }
+        if let assignee = person(filters.assigneeIsMe, filters.assigneeId) {
+            chips.append(ActiveFilterChip(field: .assignee, label: "Assignee: \(assignee)"))
+        }
+        if let severity = filters.severity {
+            chips.append(ActiveFilterChip(field: .priority, label: "Priority: \(labels[severity] ?? "Selected")"))
+        }
+        if let type = filters.requestTypeId {
+            chips.append(ActiveFilterChip(field: .type, label: "Type: \(labels[type] ?? "Selected")"))
+        }
+        return chips
+    }
+
+    /// A chip's ✕: clears that one filter (one refetch).
+    func removeFilter(_ field: ActiveFilterChip.Field) {
+        var filters = advancedFilters
+        switch field {
+        case .owner: filters.ownerIsMe = false; filters.ownerId = nil
+        case .assignee: filters.assigneeIsMe = false; filters.assigneeId = nil
+        case .priority: filters.severity = nil
+        case .type: filters.requestTypeId = nil
+        }
+        advancedFilters = filters
+    }
+
+    /// "Clear all": every chip's filter at once.
+    func clearAllFilters() {
+        advancedFilters = .anyone
+    }
+
+    /// "Search all requests": clears every filter, keeping the search text.
+    func searchAllRequests() {
+        setStatusFilter(nil)
+        advancedFilters = .anyone
     }
 
     var filteredChangeRequests: [ChangeRequest] {
         var result = changeRequests
-        if let statusFilter {
+        // A number search ignores the filters, so its result isn't filtered back out.
+        if let statusFilter, !isNumberSearch {
             result = result.filter { $0.status == statusFilter }
         }
         let query = searchText.trimmingCharacters(in: .whitespaces).lowercased()
         if !query.isEmpty {
-            // The same fields the server search covers (title, description, id), plus the
-            // display number, so server results aren't filtered back out.
+            // The same fields the server search covers (title, request number, id), so
+            // server results aren't filtered back out.
             result = result.filter {
                 $0.title.lowercased().contains(query)
                     || $0.requestNumber.lowercased().contains(query)
-                    || ($0.description?.lowercased().contains(query) ?? false)
                     || $0.id == query
             }
         }
@@ -207,7 +308,8 @@ final class ChangeRequestListViewModel: ObservableObject {
     /// in `notice`.
     func move(_ id: String, to status: ChangeRequestStatus) async {
         guard moving[id] == nil,
-              let current = changeRequests.first(where: { $0.id == id }), current.status != status else { return }
+              let current = changeRequests.first(where: { $0.id == id }),
+              current.status.boardColumn != status else { return }
         moving[id] = status
         notice = nil
         defer { moving[id] = nil }
@@ -240,9 +342,22 @@ final class ChangeRequestListViewModel: ObservableObject {
         }
     }
 
-    /// Same params as the web's getChangeRequestByFilter.
+    /// Same params as the web's getChangeRequestByFilter. A number search sends only the
+    /// search (and the project, which is the page's scope rather than a filter): no
+    /// owner/assignee, severity, type or status, and no `archive`, so archived requests
+    /// are found too.
     func filter(offset: Int) -> ChangeRequestFilter {
         let search = Self.serverSearch(for: searchText)
+        if isNumberSearch {
+            return ChangeRequestFilter(
+                description: search.description,
+                id: search.id,
+                archive: nil,
+                projectId: projectId,
+                limit: Self.pageSize,
+                offset: offset
+            )
+        }
         return ChangeRequestFilter(
             description: search.description,
             id: search.id,

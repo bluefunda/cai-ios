@@ -119,6 +119,15 @@ struct ChatView: View {
         isInputFocusedMac = value
     }
 
+    /// Hides the keyboard. FocusState alone doesn't always force UIKit to resign, so the
+    /// first responder is resigned explicitly too.
+    private func dismissKeyboard() {
+        setInputFocused(false)
+        UIApplication.shared.sendAction(
+            #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil
+        )
+    }
+
     // Mac-only: MacComposerTextView keeps first responder through send now (see
     // sendMessage/isStreaming's #if !macCatalyst guards), so it can no longer rely on
     // "the field lost focus" to know an `inputText` change came from outside the user's own
@@ -167,6 +176,11 @@ struct ChatView: View {
         // whole chat column reads off this one canvas token in both themes
         // rather than the default systemBackground.
         .background(BFColor.surfaceCanvas)
+        #if !targetEnvironment(macCatalyst)
+        // A tap anywhere outside the input hides the keyboard (the list, the greeting, the
+        // composer's chrome, the bottom bar), without taking the tap from what's under it.
+        .background(KeyboardDismissTapInstaller(isEnabled: isInputFocused) { dismissKeyboard() })
+        #endif
         // Dismiss keyboard the moment the response starts rendering
         .onChange(of: chatManager.isStreaming) { _, streaming in
             guard streaming else { return }
@@ -174,11 +188,7 @@ struct ChatView: View {
             // Mac Catalyst has no soft keyboard to reclaim screen space from by dismissing
             // here — unlike iOS, there's no upside, only the downside of the composer
             // going unfocused while a reply streams in. Keep it focused there instead.
-            setInputFocused(false)
-            // FocusState alone doesn't always force UIKit to resign; do it explicitly
-            UIApplication.shared.sendAction(
-                #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil
-            )
+            dismissKeyboard()
             #endif
             // Re-run the new-prompt top positioning once more, right as real content starts
             // rendering. A genuinely cold app launch's first-ever List layout pass can be slow
@@ -378,10 +388,7 @@ struct ChatView: View {
         // has no soft keyboard to reclaim space from by dismissing (see the matching guard
         // on .onChange(of: chatManager.isStreaming) below) — keep the composer focused
         // there so the next message can be typed right away without re-clicking it.
-        setInputFocused(false)
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil
-        )
+        dismissKeyboard()
         #endif
         let text = inputText
         clearComposerText()
@@ -448,10 +455,7 @@ struct ChatView: View {
     /// "Decode" banner shown when the text looks like an ST22 short dump.
     private func decodeDump() {
         guard !inputText.isEmpty else { return }
-        setInputFocused(false)
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil
-        )
+        dismissKeyboard()
         let text = inputText
         clearComposerText()
         let personaForThisSend = personaForActiveChat
@@ -528,10 +532,7 @@ struct ChatView: View {
     }
 
     private func openCamera() {
-        setInputFocused(false)
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil
-        )
+        dismissKeyboard()
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))
             cameraCoordinator = CameraCaptureCoordinator.present(
