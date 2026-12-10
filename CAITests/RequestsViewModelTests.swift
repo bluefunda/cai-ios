@@ -207,6 +207,34 @@ final class RequestsViewModelTests: XCTestCase {
         XCTAssertTrue(saved)
     }
 
+    func test_projectForm_offersActiveTemplatesAndSendsTheDefault() async throws {
+        let templates = try JSONDecoder().decode([RQRequestTemplate].self, from: Data(#"""
+        [{"id":"t-1","name":"Tech","status":true},{"id":"t-2","name":"Old","status":false},
+         {"id":"t-3","name":"","status":true}]
+        """#.utf8))
+        let project = ProjectDetail(id: "28", name: "Tech Stack", description: "Old", jira: nil,
+                                    projectTypeLabel: nil, ownerName: nil, requestCount: 0, team: [],
+                                    ownerId: "u-1", projectTypeId: "t-1", templateId: "t-2")
+        let model = ProjectFormViewModel(projectService: FixtureProjectService(), projectTypes: { [] },
+                                         users: { [] }, templates: { templates }, currentUserId: "u-1",
+                                         editing: project)
+        await model.loadOptions()
+        XCTAssertEqual(model.templateId, "t-2", "starts from the project's own")
+        XCTAssertEqual(model.templateChoices.map(\.id), ["t-1", "t-2", "t-3"],
+                       "active ones, plus the project's own even when inactive")
+        XCTAssertEqual(model.templateChoices.last?.name, "Untitled template")
+        XCTAssertEqual(model.makeUpdatePayload()?.templateId, "t-2")
+        model.templateId = nil
+        XCTAssertNil(model.makeUpdatePayload()?.templateId, "None clears it")
+
+        let failing = ProjectFormViewModel(projectService: FixtureProjectService(), projectTypes: { [] },
+                                           users: { [] }, templates: { throw RequestsAPIError.serverError(500, "x") },
+                                           currentUserId: "u-1", editing: project)
+        await failing.loadOptions()
+        XCTAssertNil(failing.error, "a template list that fails doesn't fail the form")
+        XCTAssertEqual(failing.templateChoices.map(\.name), ["Current template"])
+    }
+
     // MARK: Board drag and drop
 
     func test_boardDrop_updatesStatusThenMovesToTheColumnsStage() async {

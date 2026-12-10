@@ -25,6 +25,9 @@ protocol AdminServicing {
     func template(id: String) async throws -> RQRequestTemplate?
     func createTemplate(_ payload: RQTemplatePayload) async throws
     func updateTemplate(id: String, _ payload: RQTemplatePayload) async throws
+    /// Delete is an archive: the update with `status: false` only. Its creator or an
+    /// admin may do it; anyone else gets 403.
+    func deleteTemplate(id: String) async throws
 
     // Manage Teams
     func teams(search: String) async throws -> [RQAdminTeam]
@@ -149,6 +152,11 @@ struct AdminService: AdminServicing {
         try await client.putDiscardingResponse(Self.base + "/admin/template/update-template/\(id)", body: payload)
     }
 
+    func deleteTemplate(id: String) async throws {
+        try await client.putDiscardingResponse(Self.base + "/admin/template/update-template/\(id)",
+                                               body: RQTemplateArchivePayload())
+    }
+
     // MARK: Manage Teams
 
     func teams(search: String) async throws -> [RQAdminTeam] { try await list("/teams", ["name": search]) }
@@ -241,6 +249,7 @@ struct FixtureAdminService: AdminServicing {
     func template(id: String) async throws -> RQRequestTemplate? { nil }
     func createTemplate(_ payload: RQTemplatePayload) async throws {}
     func updateTemplate(id: String, _ payload: RQTemplatePayload) async throws {}
+    func deleteTemplate(id: String) async throws {}
     func teams(search: String) async throws -> [RQAdminTeam] { [] }
     func team(id: String) async throws -> RQAdminTeam? { nil }
     func usersNotInTeam(teamId: String, search: String) async throws -> [RQAdminUser] { [] }

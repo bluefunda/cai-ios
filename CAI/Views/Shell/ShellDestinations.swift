@@ -102,11 +102,12 @@ enum RequestsDestination: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Request Templates is hidden for now (new requests go in without a template); its
-    /// screen stays so it can come back by removing it from here. Everything that opens a
-    /// destination (sidebar, rail, the Mac Go menu, `navigate(to:)`, the restored last
-    /// destination) goes through `available(roles:)`, so it's unreachable.
-    static let hidden: Set<RequestsDestination> = [.requestTemplates]
+    /// Destinations kept off every list for now. Everything that opens a destination
+    /// (sidebar, rail, the Mac Go menu, `navigate(to:)`, the restored last destination)
+    /// goes through `available(roles:)`, so one listed here is unreachable. Request
+    /// Templates is back (as the web's Templates rail item, cai#404): templates set a
+    /// project's default steps and its GitHub merge step.
+    static let hidden: Set<RequestsDestination> = []
 
     static func available(roles: [String]) -> [RequestsDestination] {
         allCases.filter { !hidden.contains($0) && ($0.requiredRole.map(roles.contains) ?? true) }

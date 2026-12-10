@@ -161,6 +161,15 @@ struct RQWorkflow: Decodable, Equatable {
         self.steps = steps
     }
 
+    /// The step the request is at: current, a merge step running (merging) or failed, or
+    /// one that stopped it (rejected, blocked); else the step at `currentOrder` (the web's
+    /// currentWorkflowStep).
+    var currentStep: RQWorkflowStep? {
+        let atStep: Set<String> = ["current", "merging", "failed", "rejected", "blocked"]
+        return steps.first { atStep.contains($0.state) }
+            ?? currentOrder.flatMap { order in steps.first { $0.order == order } }
+    }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         enforced = (try? c.decodeIfPresent(Bool.self, forKey: .enforced)) ?? false
@@ -194,6 +203,8 @@ struct RQWorkflowStep: Decodable, Equatable, Identifiable {
     var id: Int { order }
     var title: String { description.isEmpty ? statusCode : description }
     var isGate: Bool { type == "github_gate" }
+    /// Approving this step merges the request's linked pull requests (any position).
+    var isMergeStep: Bool { type == RQTemplateStage.mergeStepType }
     /// The current approval step (the web's canDecideStep).
     var isAwaitingDecision: Bool { state == "current" && !isGate }
     /// Approve/Reject show only to someone who may decide.
@@ -203,6 +214,8 @@ struct RQWorkflowStep: Decodable, Equatable, Identifiable {
         switch state {
         case "pending": return "Pending"
         case "current": return "Current"
+        case "merging": return "Merging"
+        case "failed": return "Failed"
         case "approved": return "Approved"
         case "rejected": return "Rejected"
         case "satisfied": return "Satisfied"

@@ -84,6 +84,7 @@ private struct ProjectsListScreen: View {
                     projectService: services.projectService,
                     projectTypes: { try await services.adminService.configList(.projectTypes) },
                     users: { try await services.referenceDataService.users(forceRefresh: false) },
+                    templates: { try await services.adminService.templates() },
                     currentUserId: userId
                 )) {
                     await model.load(forceRefresh: true)
@@ -271,6 +272,18 @@ struct ProjectFormView: View {
                             Text(user.name).tag(String?.some(user.id))
                         }
                     }
+                }
+
+                Section {
+                    Picker("Default template", selection: $model.templateId) {
+                        Text("None").tag(String?.none)
+                        ForEach(model.templateChoices, id: \.id) { template in
+                            Text(template.name).tag(String?.some(template.id))
+                        }
+                    }
+                    .accessibilityIdentifier("projects.form.template")
+                } footer: {
+                    Text("New requests in this project follow this template’s steps.")
                 }
 
                 if model.editing != nil, onDelete != nil {

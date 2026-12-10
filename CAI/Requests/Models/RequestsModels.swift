@@ -124,10 +124,26 @@ struct ChangeRequest: Identifiable {
     var assignedToUserId: String? = nil   // changeRequest.assignedTo — a user id or null; name and
     var assignedToName: String? = nil     // avatar from the top-level userProfile, as for the
     var assignedToAvatarURL: String? = nil  // requester (see ChangeRequestService.resolveNames)
+    /// The order of the template's step that merges the linked pull requests (envelope
+    /// `templateData.workflow`, the step with `type: "github_merge"`), or nil. Approving it
+    /// sets the request approved while the merge runs, then the next step (or completed),
+    /// or failed with a reason while the merge step stays current.
+    var mergeStepOrder: Int? = nil
+    /// Why the request failed: changeRequest.failureReason, statusReason or mergeError.
+    var failureReason: String? = nil
 
     /// The web offers Edit and Delete only at the first stage (changeRequestDetail.js). A
     /// request with no stages (created without a template) has nothing to be past.
     var isAtFirstStage: Bool { currentStage.map { $0.order == 1 } ?? true }
+
+    /// Whether the request is at its merge step: from the workflow's current step when
+    /// there is one, else from the template's merge step and the current stage (the web's
+    /// isAtMergeStep). Approved (merging) and failed both leave the merge step current.
+    func isAtMergeStep(workflow: RQWorkflow?) -> Bool {
+        if let step = workflow?.currentStep { return step.isMergeStep }
+        guard let mergeStepOrder, let currentStage else { return false }
+        return currentStage.order == mergeStepOrder
+    }
 
     /// Delete is offered at the first stage, or on an archived request at any stage — so
     /// a project's requests can be archived, deleted, and the project emptied (web #320).
@@ -241,11 +257,17 @@ extension ChangeRequest: Decodable {
         case stage, stageData, templateData
     }
     private enum TemplateKeys: String, CodingKey {
-        case kind
+        case kind, workflow
+    }
+    /// Only what tells the merge step apart: its order and type.
+    private struct TemplateStep: Decodable {
+        let order: Int?
+        let type: String?
     }
     private enum CoreKeys: String, CodingKey {
         case id, description, shortDescription, status, requestedBy, projectId, platform, createdAt
         case stage, totalStages, stageStatus, archive, ticketUrl, assignedTo
+        case failureReason, statusReason, mergeError
     }
     private enum LabelKeys: String, CodingKey {
         case type
@@ -304,7 +326,14 @@ extension ChangeRequest: Decodable {
         if let template = try? envelope.nestedContainer(keyedBy: TemplateKeys.self, forKey: .templateData) {
             templateKind = ((try? template.decodeIfPresent(String.self, forKey: .kind)) ?? nil)
                 .flatMap { $0.isEmpty ? nil : $0 }
+            let steps = ((try? template.decodeIfPresent([TemplateStep].self, forKey: .workflow)) ?? nil) ?? []
+            if let index = steps.firstIndex(where: { $0.type == RQTemplateStage.mergeStepType }) {
+                mergeStepOrder = steps[index].order.flatMap { $0 > 0 ? $0 : nil } ?? index + 1
+            }
         }
+        failureReason = [CoreKeys.failureReason, .statusReason, .mergeError].lazy
+            .compactMap { key in ((try? core.decodeIfPresent(String.self, forKey: key)) ?? nil) }
+            .first { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 }
 
@@ -339,9 +368,32 @@ enum ChangeRequestStatus: Hashable {
         case "planned": self = .planned
         case "inprogress", "progress": self = .inProgress
         case "completed", "complete": self = .completed
+        // A merge's two outcomes so far, kept in one spelling so a filter matches them.
+        case "approved": self = .approved
+        case "failed": self = .failed
         default: self = .other(raw)
         }
     }
+
+    /// A request at its template's GitHub merge step whose approval is merging the linked
+    /// pull requests (trm-backend-go CrStatusApproved).
+    static let approved = ChangeRequestStatus.other("approved")
+    /// A request whose merge failed; it stays at its merge step until retried.
+    static let failed = ChangeRequestStatus.other("failed")
+
+    /// The list's status chips: the board's columns, then a merge's two outcomes (the
+    /// web's FILTER_STATUSES).
+    static var filterCases: [ChangeRequestStatus] { allCases + [.approved, .failed] }
+
+    /// The board column a request shows in: approved (merging) and failed have no column
+    /// of their own and show under In progress, each with its own pill on the card (the
+    /// web's BOARD_COLUMN_OF). Every other status is its own column (or Other).
+    var boardColumn: ChangeRequestStatus {
+        self == .approved || self == .failed ? .inProgress : self
+    }
+
+    /// True for a status that sits in another status's board column.
+    var hasBorrowedBoardColumn: Bool { boardColumn != self }
 
     /// The exact wire value — used to build server-side filter query params
     /// (matches trm's own lowercase, no-separator status strings).
@@ -861,6 +913,9 @@ struct ProjectDetail: Identifiable, Hashable {
     var createdById: String? = nil
     /// Archived projects are listed under Projects' Archived tab.
     var archived = false
+    /// The project's default request template (a uuid), or nil for none: every new
+    /// request in the project follows its steps.
+    var templateId: String? = nil
 }
 
 /// `projectUsers` entries — confirmed against trm-backend-go's `projectUser` struct
@@ -881,7 +936,7 @@ struct ProjectTeamMember: Identifiable, Decodable, Hashable {
 extension ProjectDetail: Decodable {
     private enum CodingKeys: String, CodingKey {
         case id, name, description, jira, projectTypeData, ownerUser, requestCount, projectUsers, repos
-        case owner, projectType, createdBy, archived
+        case owner, projectType, createdBy, archived, templateId
     }
     private enum LabelKeys: String, CodingKey { case description }
     private enum UserKeys: String, CodingKey { case name }
@@ -904,6 +959,7 @@ extension ProjectDetail: Decodable {
         projectTypeId = ((try? container.decodeIfPresent(String.self, forKey: .projectType)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
         createdById = ((try? container.decodeIfPresent(String.self, forKey: .createdBy)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
         archived = ((try? container.decodeIfPresent(Bool.self, forKey: .archived)) ?? nil) ?? false
+        templateId = ((try? container.decodeIfPresent(String.self, forKey: .templateId)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
 
         if let typeContainer = try? container.nestedContainer(keyedBy: LabelKeys.self, forKey: .projectTypeData) {
             projectTypeLabel = (try? typeContainer.decodeIfPresent(String.self, forKey: .description)) ?? nil

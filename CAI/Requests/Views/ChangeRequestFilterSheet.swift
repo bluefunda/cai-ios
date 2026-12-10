@@ -26,7 +26,7 @@ struct ChangeRequestFilterSheet: View {
                 Section("Status") {
                     Picker("Status", selection: $status) {
                         Text("Any").tag(ChangeRequestStatus?.none)
-                        ForEach(ChangeRequestStatus.allCases, id: \.self) { status in
+                        ForEach(ChangeRequestStatus.filterCases, id: \.self) { status in
                             Text(status.style.label).tag(ChangeRequestStatus?.some(status))
                         }
                     }

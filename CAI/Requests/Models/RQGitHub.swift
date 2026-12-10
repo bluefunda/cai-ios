@@ -170,6 +170,132 @@ struct GitHubIssueLink: Identifiable, Decodable, Hashable {
     var issueURL: URL? { url.isEmpty ? nil : URL(string: url) }
 }
 
+/// A GitHub pull request linked to a change request: GET /change-requests/{id}/pull-requests.
+/// The linked pull requests are merged to main when the template's merge step is approved.
+struct GitHubPullRequestLink: Identifiable, Decodable, Hashable {
+    let id: String
+    let projectRepoId: String
+    let repoFullName: String
+    let number: Int
+    let url: String
+    let title: String
+    /// "open" or "closed" on GitHub; a merged one also has `mergedAt`.
+    let state: String
+    let headSha: String
+    let mergedAt: Date?
+    let mergeCommitSha: String?
+    /// Why the merge of this pull request failed.
+    let mergeError: String?
+
+    init(id: String, projectRepoId: String = "", repoFullName: String, number: Int, url: String = "",
+         title: String = "", state: String = "open", headSha: String = "", mergedAt: Date? = nil,
+         mergeCommitSha: String? = nil, mergeError: String? = nil) {
+        self.id = id
+        self.projectRepoId = projectRepoId
+        self.repoFullName = repoFullName
+        self.number = number
+        self.url = url
+        self.title = title
+        self.state = state
+        self.headSha = headSha
+        self.mergedAt = mergedAt
+        self.mergeCommitSha = mergeCommitSha
+        self.mergeError = mergeError
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, projectRepoId, repoFullName, number, url, title, state, headSha, mergedAt, mergeCommitSha, mergeError
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.lenientString(.id) ?? ""
+        projectRepoId = c.lenientString(.projectRepoId) ?? ""
+        repoFullName = c.lenient(.repoFullName) ?? ""
+        number = c.lenient(.number) ?? 0
+        url = c.lenient(.url) ?? ""
+        title = c.lenient(.title) ?? ""
+        state = c.lenient(.state) ?? ""
+        headSha = c.lenient(.headSha) ?? ""
+        mergedAt = (c.lenient(.mergedAt) as String?).flatMap(GitHubDate.parse)
+        mergeCommitSha = (c.lenient(.mergeCommitSha) as String?).flatMap { $0.isEmpty ? nil : $0 }
+        mergeError = (c.lenient(.mergeError) as String?).flatMap { $0.isBlank ? nil : $0 }
+    }
+
+    /// merged once it has a merge time, else GitHub's open or closed.
+    var displayState: String { mergedAt != nil ? "merged" : state }
+    var stateLabel: String { GitHubIntegration.pullStateLabels[displayState] ?? displayState }
+    var pullURL: URL? { url.isEmpty ? nil : URL(string: url) }
+    /// The merge commit, shortened as GitHub shows it.
+    var shortMergeCommit: String? { mergeCommitSha.map { String($0.prefix(7)) } }
+}
+
+/// An open issue or pull request of a project's repository, offered by the GitHub tab's
+/// pickers: GET /projects/{id}/repos/{bindingId}/issues or /pulls?q=.
+struct GitHubPickerItem: Identifiable, Decodable, Hashable {
+    let number: Int
+    let title: String
+    let url: String
+    let state: String
+    let author: String
+    let updatedAt: Date?
+
+    var id: Int { number }
+
+    init(number: Int, title: String, url: String = "", state: String = "open", author: String = "",
+         updatedAt: Date? = nil) {
+        self.number = number
+        self.title = title
+        self.url = url
+        self.state = state
+        self.author = author
+        self.updatedAt = updatedAt
+    }
+
+    private enum CodingKeys: String, CodingKey { case number, title, url, state, author, updatedAt }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        number = c.lenient(.number) ?? 0
+        title = c.lenient(.title) ?? ""
+        url = c.lenient(.url) ?? ""
+        state = c.lenient(.state) ?? ""
+        author = c.lenient(.author) ?? ""
+        updatedAt = (c.lenient(.updatedAt) as String?).flatMap(GitHubDate.parse)
+    }
+
+    /// A missing state counts as open, as the web's picker reads it.
+    var isOpen: Bool { state.isEmpty || state.lowercased() == "open" }
+}
+
+/// POST /change-requests/{id}/pull-requests.
+struct PullRequestLinkPayload: Encodable, Equatable {
+    let projectRepoId: String
+    let number: Int
+}
+
+/// POST /change-requests/{id}/merge-retry → `{status}`: approved (merging again),
+/// inprogress or completed (nothing left to merge), or failed.
+struct MergeRetryResult: Decodable, EmptyDecodableResponse {
+    let status: String?
+
+    static var empty: MergeRetryResult { MergeRetryResult(status: nil) }
+}
+
+/// What the GitHub tab links: an issue or a pull request.
+enum GitHubLinkKind: String, Identifiable {
+    case issue, pull
+    var id: String { rawValue }
+
+    var noun: String { self == .issue ? "issue" : "pull request" }
+    var pickerTitle: String { self == .issue ? "Link an issue" : "Link a pull request" }
+    var searchLabel: String { self == .issue ? "Search issues" : "Search pull requests" }
+    var noResults: String {
+        self == .issue ? "No open issues in this repository." : "No open pull requests in this repository."
+    }
+    var progressText: String { self == .issue ? "Linking the issue…" : "Linking the pull request…" }
+}
+
 /// GET lists answer an array; tolerate null, a blank body or a non-array body (the web's `asList`).
 struct GitHubList<Element: Decodable>: Decodable, EmptyDecodableResponse {
     let items: [Element]
@@ -295,6 +421,10 @@ enum GitHubIntegration {
     static let accountStatusLabels = ["active": "Active", "suspended": "Suspended", "deleted": "Deleted"]
     static let issueStateLabels = ["open": "Open", "closed": "Closed"]
     static let issueOriginLabels = ["created": "Created", "linked": "Linked"]
+    static let pullStateLabels = ["open": "Open", "closed": "Closed", "merged": "Merged"]
+
+    /// How long the pickers wait after typing before they search.
+    static let searchDebounce: TimeInterval = 0.25
 
     /// After a timeout the workflow may still finish, so a blind retry could make a second
     /// issue: say so, and the list is reloaded.
@@ -405,6 +535,18 @@ enum GitHubIntegration {
                             : "Could not link the issue. Please try again.")
     }
 
+    /// Why linking a pull request failed (the web's KINDS.pull.linkError).
+    static func pullLinkErrorMessage(_ error: Error) -> String {
+        if isTimeout(error) {
+            return "GitHub did not answer in time. The pull request may still have been linked: check the list, " +
+                "which has been refreshed, before you try again."
+        }
+        return errorMessage(error, fallback: "Could not link the pull request. Please try again.", overrides: [
+            "already_linked": "This pull request is already linked to this change request.",
+            "not_tech_template": "Pull requests can only be linked to change requests created from a tech template.",
+        ])
+    }
+
     /// A positive issue number typed by the user ("15" or "#15"), or nil.
     static func parseIssueNumber(_ text: String) -> Int? {
         var value = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -415,9 +557,10 @@ enum GitHubIntegration {
     }
 
     /// Only requests created from a tech template have GitHub issues; the backend answers
-    /// 422 not_tech_template for any other.
+    /// 422 not_tech_template for any other. A template with a step that merges pull
+    /// requests is tech.
     static func isTechRequest(_ changeRequest: ChangeRequest?) -> Bool {
-        changeRequest?.templateKind == RQTemplateKind.tech.rawValue
+        changeRequest?.templateKind == RQTemplateKind.tech.rawValue || changeRequest?.mergeStepOrder != nil
     }
 
     /// New request: why the issue wasn't created, shown on the new request's detail.

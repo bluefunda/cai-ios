@@ -339,7 +339,8 @@ struct ActiveFilterChipRow: View {
 
 // MARK: - Status Chips
 
-/// "All" plus one chip per wire status, in trm's Kanban column order; colours from the
+/// "All" plus one chip per wire status, in trm's Kanban column order, then a merge's two
+/// outcomes (approved, failed); colours from the
 /// status tokens (P6). Client-side only — never triggers a refetch.
 struct StatusChipRow: View {
     let selected: ChangeRequestStatus?
@@ -351,7 +352,7 @@ struct StatusChipRow: View {
                 chip(label: "All", isSelected: selected == nil, fill: BFColor.secondaryAdaptive) {
                     onSelect(nil)
                 }
-                ForEach(ChangeRequestStatus.allCases, id: \.self) { status in
+                ForEach(ChangeRequestStatus.filterCases, id: \.self) { status in
                     let style = status.style
                     chip(label: style.label, isSelected: selected == status, fill: style.fill, text: style.text) {
                         onSelect(selected == status ? nil : status)

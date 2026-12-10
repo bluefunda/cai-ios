@@ -261,9 +261,13 @@ final class ProjectReposViewModel: ObservableObject {
 }
 
 // MARK: - GitHub Issues (change request tab)
-// trm's changeRequestGitHubIssues: the issues linked to a tech-template request, and
-// create / link / unlink. There's no per-request edit permission, so everyone gets the
-// actions and the backend answers 403.
+// The web's GitHubIssuesTab (cai#404), in two sections:
+// - Issues: the linked issues; create one, or link one picked from a repository's open
+//   issues; unlink.
+// - Pull requests: the linked pull requests (merged when the template's merge step is
+//   approved); link one picked from a repository's open pull requests; unlink.
+// Linking picks from the project's bound repositories. There's no per-request edit
+// permission, so everyone gets the actions and the backend answers 403.
 
 @MainActor
 final class GitHubIssuesViewModel: ObservableObject {
@@ -276,6 +280,20 @@ final class GitHubIssuesViewModel: ObservableObject {
     @Published var error: String?
     @Published private(set) var isUnlinking = false
     @Published private(set) var userNames: [String: String] = [:]
+
+    // Pull requests
+    @Published private(set) var pullState: GitHubLoadState = .loading
+    @Published private(set) var pullLinks: [GitHubPullRequestLink] = []
+
+    // The issue / pull request picker
+    @Published var picker: GitHubLinkKind?
+    @Published var pickerRepoId = "" { didSet { if pickerRepoId != oldValue { schedulePickerSearch() } } }
+    @Published var pickerQuery = "" { didSet { if pickerQuery != oldValue { schedulePickerSearch() } } }
+    /// nil while a search runs; empty before a repository is picked.
+    @Published private(set) var pickerResults: [GitHubPickerItem]? = []
+    @Published private(set) var pickerSearchError: String?
+    /// The number being linked, for its row's "Linking…".
+    @Published private(set) var linkingNumber: Int?
 
     // The create / link dialog
     @Published var dialogMode: GitHubIssueMode?
@@ -295,26 +313,47 @@ final class GitHubIssuesViewModel: ObservableObject {
     private let service: GitHubServicing
     private let users: () async throws -> [UserOption]
     private let slowDelay: TimeInterval
+    private let searchDelay: TimeInterval
     private var slowTask: Task<Void, Never>?
+    private var searchTask: Task<Void, Never>?
+    /// Ignores search results that arrive after another search started.
+    private var searchRun = 0
 
     init(changeRequestId: String, projectId: String?, defaultTitle: String, service: GitHubServicing,
          users: @escaping () async throws -> [UserOption] = { [] },
-         slowDelay: TimeInterval = GitHubIntegration.slowRequestDelay) {
+         slowDelay: TimeInterval = GitHubIntegration.slowRequestDelay,
+         searchDelay: TimeInterval = GitHubIntegration.searchDebounce) {
         self.changeRequestId = changeRequestId
         self.projectId = projectId
         self.defaultTitle = defaultTitle
         self.service = service
         self.users = users
         self.slowDelay = slowDelay
+        self.searchDelay = searchDelay
     }
 
     func load() async {
         state = .loading
         await loadLinks()
+        await loadPulls()
         await loadRepos()
         if let list = try? await users() {
             userNames = Dictionary(list.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         }
+    }
+
+    func loadPulls() async {
+        do {
+            pullLinks = try await service.pullRequests(changeRequestId: changeRequestId)
+            pullState = .ready
+        } catch {
+            pullState = .failed(GitHubIntegration.loadFailureKind(error))
+        }
+    }
+
+    func retryPulls() async {
+        pullState = .loading
+        await loadPulls()
     }
 
     func loadLinks() async {
@@ -383,22 +422,8 @@ final class GitHubIssuesViewModel: ObservableObject {
             guard let number = draftIssueNumber else { return }
             payload = .link(projectRepoId: draftRepoId, number: number)
         }
-        isSaving = true
-        isSlow = false
-        dialogError = nil
-        let delay = slowDelay
-        slowTask?.cancel()
-        slowTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-            guard !Task.isCancelled else { return }
-            self?.isSlow = true
-        }
-        defer {
-            slowTask?.cancel()
-            slowTask = nil
-            isSaving = false
-            isSlow = false
-        }
+        startSaving()
+        defer { stopSaving() }
         do {
             let link = try await service.addIssue(changeRequestId: changeRequestId, payload)
             dialogMode = nil
@@ -410,6 +435,150 @@ final class GitHubIssuesViewModel: ObservableObject {
         } catch {
             dialogError = GitHubIntegration.issueErrorMessage(error, mode: mode)
             if GitHubIntegration.isTimeout(error) { await loadLinks() }
+        }
+    }
+
+    // MARK: Picker
+
+    /// Opens the picker for issues or pull requests; the only repository is preselected.
+    func openPicker(_ kind: GitHubLinkKind) {
+        searchTask?.cancel()
+        dialogError = nil
+        pickerSearchError = nil
+        linkingNumber = nil
+        pickerResults = []
+        picker = kind
+        pickerQuery = ""
+        pickerRepoId = repos?.count == 1 ? repos![0].id : ""
+        schedulePickerSearch()
+    }
+
+    func closePicker() {
+        if !isSaving {
+            searchTask?.cancel()
+            picker = nil
+        }
+    }
+
+    var pickerRepo: ProjectRepo? { repos?.first { $0.id == pickerRepoId } }
+
+    /// Already linked: the row says so instead of offering Link.
+    func isLinked(_ item: GitHubPickerItem) -> Bool {
+        guard let repo = pickerRepo?.fullName, let picker else { return false }
+        switch picker {
+        case .issue: return links.contains { $0.repoFullName == repo && $0.number == item.number }
+        case .pull: return pullLinks.contains { $0.repoFullName == repo && $0.number == item.number }
+        }
+    }
+
+    /// Searches after a short pause in typing (the web's SEARCH_DEBOUNCE_MS).
+    private func schedulePickerSearch() {
+        searchTask?.cancel()
+        guard picker != nil else { return }
+        guard !pickerRepoId.isEmpty else {
+            pickerResults = []
+            pickerSearchError = nil
+            return
+        }
+        pickerResults = nil
+        pickerSearchError = nil
+        let delay = searchDelay
+        searchTask = Task { [weak self] in
+            if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
+            guard !Task.isCancelled else { return }
+            await self?.performPickerSearch()
+        }
+    }
+
+    /// Searches now, in place of any search waiting on the debounce.
+    func runPickerSearch() async {
+        searchTask?.cancel()
+        await performPickerSearch()
+    }
+
+    /// The picked repository's open issues or pull requests matching the query.
+    private func performPickerSearch() async {
+        guard let picker, let projectId, !pickerRepoId.isEmpty else { return }
+        searchRun += 1
+        let run = searchRun
+        pickerResults = nil
+        pickerSearchError = nil
+        do {
+            let items = picker == .issue
+                ? try await service.repoIssues(projectId: projectId, repoId: pickerRepoId, query: pickerQuery)
+                : try await service.repoPulls(projectId: projectId, repoId: pickerRepoId, query: pickerQuery)
+            guard run == searchRun else { return }
+            pickerResults = items.filter(\.isOpen)
+        } catch {
+            guard run == searchRun else { return }
+            pickerResults = []
+            pickerSearchError = GitHubIntegration.errorMessage(
+                error, fallback: "Could not load the \(picker.noun)s. Please try again.")
+        }
+    }
+
+    /// Links the picked issue or pull request; the picker closes on success. A timeout
+    /// reloads the list, since the link may still have been made.
+    func link(_ item: GitHubPickerItem) async {
+        guard let picker, let repo = pickerRepo, !isSaving else { return }
+        startSaving()
+        linkingNumber = item.number
+        defer {
+            stopSaving()
+            linkingNumber = nil
+        }
+        do {
+            switch picker {
+            case .issue:
+                let link = try await service.addIssue(
+                    changeRequestId: changeRequestId, .link(projectRepoId: repo.id, number: item.number))
+                if let link { links = links.filter { $0.id != link.id } + [link] } else { await loadLinks() }
+            case .pull:
+                let link = try await service.linkPullRequest(
+                    changeRequestId: changeRequestId, PullRequestLinkPayload(projectRepoId: repo.id, number: item.number))
+                if let link { pullLinks = pullLinks.filter { $0.id != link.id } + [link] } else { await loadPulls() }
+            }
+            searchTask?.cancel()
+            self.picker = nil
+        } catch {
+            dialogError = picker == .issue
+                ? GitHubIntegration.issueErrorMessage(error, mode: .link)
+                : GitHubIntegration.pullLinkErrorMessage(error)
+            if GitHubIntegration.isTimeout(error) {
+                if picker == .issue { await loadLinks() } else { await loadPulls() }
+            }
+        }
+    }
+
+    private func startSaving() {
+        isSaving = true
+        isSlow = false
+        dialogError = nil
+        let delay = slowDelay
+        slowTask?.cancel()
+        slowTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.isSlow = true
+        }
+    }
+
+    private func stopSaving() {
+        slowTask?.cancel()
+        slowTask = nil
+        isSaving = false
+        isSlow = false
+    }
+
+    func unlinkPull(_ link: GitHubPullRequestLink) async {
+        isUnlinking = true
+        defer { isUnlinking = false }
+        do {
+            try await service.unlinkPullRequest(changeRequestId: changeRequestId, linkId: link.id)
+            pullLinks.removeAll { $0.id == link.id }
+        } catch {
+            self.error = GitHubIntegration.errorMessage(
+                error, fallback: "Could not unlink the pull request. Please try again.")
         }
     }
 

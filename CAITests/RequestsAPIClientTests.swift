@@ -296,7 +296,8 @@ extension RequestsAPIClientTests {
         XCTAssertEqual(request.url?.path, path("/rest/trm/v1/projects/create"))
         XCTAssertEqual(try bodyJSON(request) as NSDictionary, [
             "archive": false, "name": "Payments", "description": "Card flows", "owner": "u-1",
-            "createdBy": "u-1", "updatedBy": "u-1", "projectType": "t-2", "ticketUrl": "", "jira": "", "repos": []
+            "createdBy": "u-1", "updatedBy": "u-1", "projectType": "t-2", "ticketUrl": "", "jira": "", "repos": [],
+            "templateId": NSNull()
         ] as NSDictionary)
     }
 
@@ -308,6 +309,65 @@ extension RequestsAPIClientTests {
         XCTAssertEqual(request.httpMethod, "PUT")
         XCTAssertEqual(request.url?.path, path("/projects"))
         XCTAssertEqual(try bodyJSON(request)["id"] as? Int, 28)
+        XCTAssertTrue(try bodyJSON(request)["templateId"] is NSNull, "always sent, so null clears the default template")
+    }
+
+    func test_updateProject_sendsItsDefaultTemplate() async throws {
+        respond(status: 200, body: #"{"id":28}"#)
+        try await ProjectService(client: makeClient()).updateProject(ProjectUpdatePayload(
+            id: 28, name: "Tech", description: "New", owner: "u-1", projectType: "t-1", jira: "", updatedBy: "u-1",
+            templateId: "6f1c0d2e-0000-4000-8000-000000000001"))
+        XCTAssertEqual(try bodyJSON(try XCTUnwrap(MockURLProtocol.lastRequest))["templateId"] as? String,
+                       "6f1c0d2e-0000-4000-8000-000000000001")
+    }
+
+    // MARK: GitHub merge flow
+
+    func test_githubMergeRoutes() async throws {
+        let service = GitHubService(client: makeClient())
+        respond(status: 200, body: #"[{"number":7,"title":"Fix","state":"open"}]"#)
+        let pulls = try await service.repoPulls(projectId: "28", repoId: "b 1", query: " fix ")
+        XCTAssertEqual(pulls.map(\.number), [7])
+        var request = try XCTUnwrap(MockURLProtocol.lastRequest)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, path("/projects/28/repos/b 1/pulls"))
+        XCTAssertEqual(request.url?.query, "q=fix")
+
+        respond(status: 200, body: "[]")
+        _ = try await service.repoIssues(projectId: "28", repoId: "b-1", query: "")
+        request = try XCTUnwrap(MockURLProtocol.lastRequest)
+        XCTAssertEqual(request.url?.path, path("/projects/28/repos/b-1/issues"))
+        XCTAssertNil(request.url?.query, "no q when nothing is typed")
+
+        respond(status: 201, body: #"{"id":"pl-1","repoFullName":"acme/api","number":7}"#)
+        let link = try await service.linkPullRequest(changeRequestId: "32", PullRequestLinkPayload(projectRepoId: "b-1", number: 7))
+        XCTAssertEqual(link?.id, "pl-1")
+        request = try XCTUnwrap(MockURLProtocol.lastRequest)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, path("/change-requests/32/pull-requests"))
+        XCTAssertEqual(try bodyJSON(request) as NSDictionary, ["projectRepoId": "b-1", "number": 7] as NSDictionary)
+
+        respond(status: 204, body: "")
+        try await service.unlinkPullRequest(changeRequestId: "32", linkId: "pl-1")
+        request = try XCTUnwrap(MockURLProtocol.lastRequest)
+        XCTAssertEqual(request.httpMethod, "DELETE")
+        XCTAssertEqual(request.url?.path, path("/change-requests/32/pull-requests/pl-1"))
+
+        respond(status: 200, body: #"{"status":"approved"}"#)
+        let status = try await service.retryMerge(changeRequestId: "32")
+        XCTAssertEqual(status, "approved")
+        request = try XCTUnwrap(MockURLProtocol.lastRequest)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, path("/change-requests/32/merge-retry"))
+    }
+
+    func test_deleteTemplate_archivesIt() async throws {
+        respond(status: 200, body: #"{"id":"t-1","status":false}"#)
+        try await AdminService(client: makeClient()).deleteTemplate(id: "t-1")
+        let request = try XCTUnwrap(MockURLProtocol.lastRequest)
+        XCTAssertEqual(request.httpMethod, "PUT")
+        XCTAssertEqual(request.url?.path, path("/rest/trm/v1/admin/template/update-template/t-1"))
+        XCTAssertEqual(try bodyJSON(request) as NSDictionary, ["status": false] as NSDictionary)
     }
 
     func test_createProject_errorBodyIsAFailure() async {

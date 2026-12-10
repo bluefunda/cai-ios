@@ -4,7 +4,7 @@ import SwiftUI
 /// status into side-by-side columns that reflow with the width (e.g. the sidebar
 /// collapsing). Always shows all four of trm's own Kanban columns, even empty ones, so
 /// the board keeps its shape; plus an "Other" column only when a non-standard status is
-/// present. Ported from trm-ios and restyled: hairline-bordered columns, no card shadows
+/// present. Approved (merging) and failed requests show under In progress, with their pill. Ported from trm-ios and restyled: hairline-bordered columns, no card shadows
 /// (P13 keeps everything around the stage rail quiet).
 struct ChangeRequestGridView: View {
     let requests: [ChangeRequest]
@@ -27,10 +27,11 @@ struct ChangeRequestGridView: View {
     }
 
     private var columns: [Column] {
+        // Approved (merging) and failed show under In progress (`boardColumn`).
         let grouped = Dictionary(grouping: requests) { request -> ColumnKey in
-            switch moving[request.id] ?? request.status {
+            switch (moving[request.id] ?? request.status).boardColumn {
             case .other: return .other
-            default: return .status(request.status)
+            case let column: return .status(column)
             }
         }
         var result = ChangeRequestStatus.allCases.map { status in
@@ -165,6 +166,10 @@ private struct BoardCard: View {
                 .lineLimit(3)
                 .multilineTextAlignment(.leading)
             HStack(spacing: 6) {
+                // A status without a column of its own says what it is on the card.
+                if request.status.hasBorrowedBoardColumn {
+                    StatusPill(status: request.status)
+                }
                 StageRail(stage: request.stage, totalStages: request.totalStages, status: request.status)
                 if let severity = request.severity, !severity.isBlank {
                     PriorityPill(text: severity)

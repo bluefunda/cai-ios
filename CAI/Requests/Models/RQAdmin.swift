@@ -88,47 +88,22 @@ struct RQNamedOption: Identifiable, Decodable, Hashable {
     }
 }
 
-/// A template's kind (utilities/templateWorkflow.js): only a tech template can have
-/// GitHub gate steps.
+/// A template's kind. trm-backend-go makes a template with a GitHub merge step `tech`
+/// (workflow.MergeTemplate), and only requests from a tech template have GitHub links.
 enum RQTemplateKind: String, CaseIterable, Identifiable {
     case standard, tech
     var id: String { rawValue }
     var title: String { self == .tech ? "Tech" : "Standard" }
 }
 
-/// A workflow step's type: an approval by the stage's department and role, or (tech
-/// templates only) a GitHub gate satisfied by the linked pull requests.
-enum RQStepType: String, Codable, CaseIterable, Identifiable {
-    case approval
-    case githubGate = "github_gate"
-    var id: String { rawValue }
-    var title: String { self == .githubGate ? "GitHub gate" : "Approval" }
-}
-
-/// A GitHub gate's policy, with the web's defaults (DEFAULT_GATE_POLICY) for any field a
-/// stored step leaves out.
-struct RQGatePolicy: Codable, Hashable {
-    var requireMerged = true
-    var requireApprovedAtHead = true
-    var requireChecksGreen = true
-    var minApprovals = 1
-
-    init() {}
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        requireMerged = c.lenient(.requireMerged) ?? true
-        requireApprovedAtHead = c.lenient(.requireApprovedAtHead) ?? true
-        requireChecksGreen = c.lenient(.requireChecksGreen) ?? true
-        let approvals: Int? = c.lenient(.minApprovals)
-        minApprovals = approvals.map { $0 < 0 ? 1 : $0 } ?? 1
-    }
-
-    private enum CodingKeys: String, CodingKey { case requireMerged, requireApprovedAtHead, requireChecksGreen, minApprovals }
-}
-
-/// One stage of a request template's workflow. Department and role are stored by name.
+/// One step of a request template's workflow: just a name on the form. A step can be the
+/// template's one GitHub merge step (`type: "github_merge"`): approving it merges the
+/// request's linked pull requests. Older steps may carry a department and role, no longer
+/// on the form; an edit keeps them.
 struct RQTemplateStage: Codable, Hashable, Identifiable {
+    /// The step type that merges the linked pull requests (the web's MERGE_STEP_TYPE).
+    static let mergeStepType = "github_merge"
+
     var id = UUID()
     var description: String
     var department: String
@@ -137,17 +112,19 @@ struct RQTemplateStage: Codable, Hashable, Identifiable {
     /// From a saved template's workflow; a stage being edited has neither yet.
     var order: Int?
     var statusCode = ""
-    /// Older templates have no `type` or `gate`: they read as approval steps.
-    var type: RQStepType = .approval
-    var gate = RQGatePolicy()
+    /// Approving this step merges the request's linked pull requests. Any other stored
+    /// type (an older GitHub gate) reads as a plain step, as on the web.
+    var mergesPullRequests = false
 
-    private enum CodingKeys: String, CodingKey { case description, department, role, qaDeploy, order, statusCode, type, gate }
+    private enum CodingKeys: String, CodingKey { case description, department, role, qaDeploy, order, statusCode, type }
 
-    init(description: String = "", department: String = "", role: String = "", qaDeploy: Bool = false) {
+    init(description: String = "", department: String = "", role: String = "", qaDeploy: Bool = false,
+         mergesPullRequests: Bool = false) {
         self.description = description
         self.department = department
         self.role = role
         self.qaDeploy = qaDeploy
+        self.mergesPullRequests = mergesPullRequests
     }
 
     init(from decoder: Decoder) throws {
@@ -158,13 +135,22 @@ struct RQTemplateStage: Codable, Hashable, Identifiable {
         qaDeploy = c.lenient(.qaDeploy) ?? false
         order = c.lenient(.order)
         statusCode = c.lenient(.statusCode) ?? ""
-        type = (c.lenient(.type) as String?).flatMap(RQStepType.init(rawValue:)) ?? .approval
-        gate = (try? c.decodeIfPresent(RQGatePolicy.self, forKey: .gate)) ?? nil ?? RQGatePolicy()
+        mergesPullRequests = (c.lenient(.type) as String?) == Self.mergeStepType
     }
 
-    var isComplete: Bool {
-        ![description, department, role].contains { $0.trimmingCharacters(in: .whitespaces).isEmpty }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(description, forKey: .description)
+        try c.encode(department, forKey: .department)
+        try c.encode(role, forKey: .role)
+        try c.encode(qaDeploy, forKey: .qaDeploy)
+        try c.encodeIfPresent(order, forKey: .order)
+        try c.encode(statusCode, forKey: .statusCode)
+        if mergesPullRequests { try c.encode(Self.mergeStepType, forKey: .type) }
     }
+
+    /// A step with no name is left out when the template is saved.
+    var hasName: Bool { !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
 struct RQRequestTemplate: Identifiable, Decodable, Hashable {
@@ -173,11 +159,12 @@ struct RQRequestTemplate: Identifiable, Decodable, Hashable {
     let isActive: Bool
     let workflow: [RQTemplateStage]
     var kind: RQTemplateKind = .standard
-    /// Requests from this template move only through its approval steps (department
-    /// and role approve each stage, or a GitHub gate passes).
+    /// Requests from this template move only through its approval steps.
     var requireApproval = false
+    /// The user who made it: with admins, the one who may delete it.
+    var createdBy = ""
 
-    private enum CodingKeys: String, CodingKey { case id, name, status, workflow, kind, requireApproval }
+    private enum CodingKeys: String, CodingKey { case id, name, status, workflow, kind, requireApproval, createdBy }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -187,6 +174,46 @@ struct RQRequestTemplate: Identifiable, Decodable, Hashable {
         workflow = c.lenient(.workflow) ?? []
         kind = (c.lenient(.kind) as String?).flatMap(RQTemplateKind.init(rawValue:)) ?? .standard
         requireApproval = c.lenient(.requireApproval) ?? false
+        createdBy = c.lenientString(.createdBy) ?? ""
+    }
+
+    /// The step that merges the linked pull requests, or nil.
+    var mergeStepIndex: Int? { workflow.firstIndex(where: \.mergesPullRequests) }
+
+    var stepCountLabel: String { workflow.count == 1 ? "1 step" : "\(workflow.count) steps" }
+}
+
+/// The template editor's rules, as the web's RequestTemplates.js has them.
+enum RQTemplateRules {
+    /// The merge toggle's label and its help text.
+    static let mergeLabel = "Merge GitHub PRs on approval"
+    static let mergeHelp = "When this step is approved, the request’s linked pull requests are merged to main."
+
+    /// Deleting (archiving) a template is for its creator or an admin or super-admin
+    /// (the web's canDeleteTemplate; trm-backend-go mayDeleteTemplate enforces it).
+    static func canDelete(createdBy: String, userId: String?, roles: [String]) -> Bool {
+        if roles.contains(where: { ["admin", "super-admin"].contains($0) }) { return true }
+        guard let userId, !createdBy.isEmpty else { return false }
+        return createdBy == userId
+    }
+
+    /// Once one step merges, the others show no toggle until it's turned off.
+    static func showsMergeToggle(for stage: RQTemplateStage, in stages: [RQTemplateStage]) -> Bool {
+        stage.mergesPullRequests || !stages.contains(where: \.mergesPullRequests)
+    }
+
+    /// Turns the merge on for the step `id` (and off for every other), or off for it.
+    static func settingMerge(_ on: Bool, for id: UUID, in stages: [RQTemplateStage]) -> [RQTemplateStage] {
+        stages.map { stage in
+            var stage = stage
+            stage.mergesPullRequests = on && stage.id == id
+            return stage
+        }
+    }
+
+    /// A template can be saved with a name and at least one named step.
+    static func canSave(name: String, stages: [RQTemplateStage]) -> Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && stages.contains(where: \.hasName)
     }
 }
 
@@ -337,67 +364,57 @@ struct RQSetUserEnabled: Encodable {
     let enabled: Bool
 }
 
-/// POST /admin/template and PUT /admin/template/update-template/{id}, as the web's
-/// buildTemplatePayload sends it: the kind, and each complete step with its type (a gate
-/// only on a tech template) and, for a gate, its policy. `order` is the step's position
-/// in the editor, counted before incomplete steps are dropped, as on the web.
 /// GET/PUT /settings/workflow (trm-backend-go settingsWorkflow.go) — the tenant's
 /// workflow enforcement switch.
 struct RQWorkflowSettings: Codable, Equatable {
     var enforceWorkflow: Bool
 }
 
+/// POST /admin/template and PUT /admin/template/update-template/{id}, as the web's
+/// buildTemplatePayload sends it: the steps with a name, numbered in order; a department
+/// and role only when the step has them; `type: "github_merge"` on the one step that
+/// merges (the first such, should more than one carry it). No kind or approvals:
+/// trm-backend-go works them out from the merge step.
 struct RQTemplatePayload: Encodable {
     struct Stage: Encodable, Equatable {
+        let order: Int
         let statusCode: String
         let description: String
-        let department: String
-        let role: String
         let qaDeploy: Bool
-        let type: String
-        let gate: RQGatePolicy?
-        let order: Int
-
-        private enum CodingKeys: String, CodingKey {
-            case statusCode, description, department, role, qaDeploy, type, gate, order
-        }
-
-        func encode(to encoder: Encoder) throws {
-            var c = encoder.container(keyedBy: CodingKeys.self)
-            try c.encode(statusCode, forKey: .statusCode)
-            try c.encode(description, forKey: .description)
-            try c.encode(department, forKey: .department)
-            try c.encode(role, forKey: .role)
-            try c.encode(qaDeploy, forKey: .qaDeploy)
-            try c.encode(type, forKey: .type)
-            try c.encodeIfPresent(gate, forKey: .gate)
-            try c.encode(order, forKey: .order)
-        }
+        let department: String?
+        let role: String?
+        let type: String?
     }
 
     let name: String
-    let kind: String
-    /// Sent every time, so an edit can switch approvals off as well as on.
-    let requireApproval: Bool
     let workflow: [Stage]
     let status = true
     let createdBy: String
 
-    init(name: String, kind: RQTemplateKind = .standard, requireApproval: Bool = false,
-         stages: [RQTemplateStage], createdBy: String) {
+    private enum CodingKeys: String, CodingKey { case name, workflow, status, createdBy }
+
+    init(name: String, stages: [RQTemplateStage], createdBy: String) {
         self.name = name
-        self.kind = kind.rawValue
-        self.requireApproval = requireApproval
         self.createdBy = createdBy
-        workflow = stages.enumerated().compactMap { index, stage in
-            guard stage.isComplete else { return nil }
-            let isGate = stage.type == .githubGate && kind == .tech
-            return Stage(statusCode: stage.description, description: stage.description, department: stage.department,
-                         role: stage.role, qaDeploy: stage.qaDeploy,
-                         type: isGate ? RQStepType.githubGate.rawValue : RQStepType.approval.rawValue,
-                         gate: isGate ? stage.gate : nil, order: index + 1)
+        let named = stages.filter(\.hasName)
+        let mergeIndex = named.firstIndex(where: \.mergesPullRequests)
+        workflow = named.enumerated().map { index, stage in
+            let description = stage.description.trimmingCharacters(in: .whitespacesAndNewlines)
+            let hasDepartment = !stage.department.trimmingCharacters(in: .whitespaces).isEmpty
+            let hasRole = !stage.role.trimmingCharacters(in: .whitespaces).isEmpty
+            return Stage(order: index + 1, statusCode: description, description: description,
+                         qaDeploy: stage.qaDeploy,
+                         department: hasDepartment ? stage.department : nil,
+                         role: hasRole ? stage.role : nil,
+                         type: index == mergeIndex ? RQTemplateStage.mergeStepType : nil)
         }
     }
+}
+
+/// Deleting a template archives it: the same update with `status: false` only. It leaves
+/// the list and the pickers; requests already made from it keep their steps.
+struct RQTemplateArchivePayload: Encodable, Equatable {
+    var status = false
 }
 
 struct RQTeamPayload: Encodable {
