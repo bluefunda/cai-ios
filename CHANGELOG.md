@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.35.1](https://github.com/bluefunda/cai-ios/compare/v2.35.0...v2.35.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **chat:** answers without a card; real tables on Mac and iPad ([93d21ff](https://github.com/bluefunda/cai-ios/commit/93d21ffd2ea895de70fe7e4e805176a93ee40a4b))
+
 ## [2.35.0](https://github.com/bluefunda/cai-ios/compare/v2.34.0...v2.35.0) (2026-12-10)
 
 
