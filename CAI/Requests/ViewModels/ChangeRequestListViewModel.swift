@@ -308,7 +308,8 @@ final class ChangeRequestListViewModel: ObservableObject {
     /// in `notice`.
     func move(_ id: String, to status: ChangeRequestStatus) async {
         guard moving[id] == nil,
-              let current = changeRequests.first(where: { $0.id == id }), current.status != status else { return }
+              let current = changeRequests.first(where: { $0.id == id }),
+              current.status.boardColumn != status else { return }
         moving[id] = status
         notice = nil
         defer { moving[id] = nil }

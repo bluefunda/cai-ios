@@ -31,6 +31,22 @@ protocol GitHubServicing {
     /// DELETE /change-requests/{id}/issues/{linkId}. Unlinks in BlueRequests only; the
     /// issue is unchanged on GitHub.
     func unlinkIssue(changeRequestId: String, linkId: String) async throws
+    /// GET /projects/{id}/repos/{bindingId}/issues?q= — the repo's open issues, for the
+    /// GitHub tab's issue picker. Waits on a worker workflow.
+    func repoIssues(projectId: String, repoId: String, query: String) async throws -> [GitHubPickerItem]
+    /// GET /projects/{id}/repos/{bindingId}/pulls?q= — the repo's open pull requests.
+    func repoPulls(projectId: String, repoId: String, query: String) async throws -> [GitHubPickerItem]
+    /// GET /change-requests/{id}/pull-requests.
+    func pullRequests(changeRequestId: String) async throws -> [GitHubPullRequestLink]
+    /// POST /change-requests/{id}/pull-requests `{projectRepoId, number}` → 201 with the
+    /// link. nil: linked, reload to see it.
+    func linkPullRequest(changeRequestId: String, _ payload: PullRequestLinkPayload) async throws -> GitHubPullRequestLink?
+    /// DELETE /change-requests/{id}/pull-requests/{linkId}. Unlinks in BlueRequests only,
+    /// so it won't be merged on approval; the pull request is unchanged on GitHub.
+    func unlinkPullRequest(changeRequestId: String, linkId: String) async throws
+    /// POST /change-requests/{id}/merge-retry: merges the linked pull requests again after
+    /// a failed merge. Answers the request's status now, when it says.
+    func retryMerge(changeRequestId: String) async throws -> String?
 }
 
 struct GitHubService: GitHubServicing {
@@ -87,6 +103,45 @@ struct GitHubService: GitHubServicing {
             "/change-requests/\(Self.escaped(changeRequestId))/issues/\(Self.escaped(linkId))")
     }
 
+    func repoIssues(projectId: String, repoId: String, query: String) async throws -> [GitHubPickerItem] {
+        try await pickerItems(projectId: projectId, repoId: repoId, kind: "issues", query: query)
+    }
+
+    func repoPulls(projectId: String, repoId: String, query: String) async throws -> [GitHubPickerItem] {
+        try await pickerItems(projectId: projectId, repoId: repoId, kind: "pulls", query: query)
+    }
+
+    private func pickerItems(projectId: String, repoId: String, kind: String, query: String) async throws -> [GitHubPickerItem] {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let list: GitHubList<GitHubPickerItem> = try await client.get(
+            "/projects/\(Self.escaped(projectId))/repos/\(Self.escaped(repoId))/\(kind)",
+            queryItems: q.isEmpty ? [] : [URLQueryItem(name: "q", value: q)])
+        return list.items
+    }
+
+    func pullRequests(changeRequestId: String) async throws -> [GitHubPullRequestLink] {
+        let list: GitHubList<GitHubPullRequestLink> = try await client.get(
+            "/change-requests/\(Self.escaped(changeRequestId))/pull-requests")
+        return list.items
+    }
+
+    func linkPullRequest(changeRequestId: String, _ payload: PullRequestLinkPayload) async throws -> GitHubPullRequestLink? {
+        let link: GitHubPullRequestLink? = try await client.postDecodingIfPresent(
+            "/change-requests/\(Self.escaped(changeRequestId))/pull-requests", body: payload)
+        return link.flatMap { $0.id.isEmpty ? nil : $0 }
+    }
+
+    func unlinkPullRequest(changeRequestId: String, linkId: String) async throws {
+        try await client.deleteDiscardingResponse(
+            "/change-requests/\(Self.escaped(changeRequestId))/pull-requests/\(Self.escaped(linkId))")
+    }
+
+    func retryMerge(changeRequestId: String) async throws -> String? {
+        let result: MergeRetryResult = try await client.postEmpty(
+            "/change-requests/\(Self.escaped(changeRequestId))/merge-retry")
+        return result.status
+    }
+
     /// The web's encodeURIComponent for a path segment.
     static func escaped(_ segment: String) -> String {
         var allowed = CharacterSet.alphanumerics
@@ -101,6 +156,7 @@ struct GitHubService: GitHubServicing {
 /// every project, and no linked issues until some are made.
 final class FixtureGitHubService: GitHubServicing {
     private var linked: [String: [GitHubIssueLink]] = [:]
+    private var pulls: [String: [GitHubPullRequestLink]] = [:]
     private let repos = [
         GitHubRepo(nodeId: "R_1", fullName: "bluefunda/trm-backend-go", defaultBranch: "main", isPrivate: true),
         GitHubRepo(nodeId: "R_2", fullName: "bluefunda/trm", defaultBranch: "main"),
@@ -145,4 +201,41 @@ final class FixtureGitHubService: GitHubServicing {
     func unlinkIssue(changeRequestId: String, linkId: String) async throws {
         linked[changeRequestId]?.removeAll { $0.id == linkId }
     }
+
+    func repoIssues(projectId: String, repoId: String, query: String) async throws -> [GitHubPickerItem] {
+        Self.filter([
+            GitHubPickerItem(number: 41, title: "Nightly report times out", author: "octocat"),
+            GitHubPickerItem(number: 42, title: "Pricing rounding error", author: "hubot"),
+        ], query)
+    }
+
+    func repoPulls(projectId: String, repoId: String, query: String) async throws -> [GitHubPickerItem] {
+        Self.filter([
+            GitHubPickerItem(number: 7, title: "Fix the nightly report timeout", author: "octocat"),
+            GitHubPickerItem(number: 8, title: "Round prices half-even", author: "hubot"),
+        ], query)
+    }
+
+    private static func filter(_ items: [GitHubPickerItem], _ query: String) -> [GitHubPickerItem] {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return items }
+        return items.filter { $0.title.lowercased().contains(q) || "\($0.number)" == q.trimmingCharacters(in: ["#"]) }
+    }
+
+    func pullRequests(changeRequestId: String) async throws -> [GitHubPullRequestLink] { pulls[changeRequestId] ?? [] }
+
+    func linkPullRequest(changeRequestId: String, _ payload: PullRequestLinkPayload) async throws -> GitHubPullRequestLink? {
+        let link = GitHubPullRequestLink(
+            id: UUID().uuidString, projectRepoId: payload.projectRepoId, repoFullName: repos[0].fullName,
+            number: payload.number, url: "https://github.com/\(repos[0].fullName)/pull/\(payload.number)",
+            title: "Pull request #\(payload.number)")
+        pulls[changeRequestId, default: []].append(link)
+        return link
+    }
+
+    func unlinkPullRequest(changeRequestId: String, linkId: String) async throws {
+        pulls[changeRequestId]?.removeAll { $0.id == linkId }
+    }
+
+    func retryMerge(changeRequestId: String) async throws -> String? { "approved" }
 }

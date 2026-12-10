@@ -2,7 +2,8 @@ import SwiftUI
 
 // MARK: - Status Pill Style
 // The one place a change-request status turns into colour (docs/BLUEREQUESTS_INTEGRATION.md
-// P13). The wire only sends blocked/planned/inprogress/completed today (see
+// P13). The wire sends blocked/planned/inprogress/completed, and approved (its GitHub merge
+// is running) or failed (the merge failed) for a template with a merge step (see
 // ChangeRequestStatus); the design's wider vocabulary (draft, submitted, in review,
 // approved, rejected, deployed/transported, closed/archived) is matched from `.other`
 // so a backend that starts sending those gets the right colour without a client change.
@@ -78,6 +79,8 @@ extension ChangeRequestStatus {
         case "inreview", "review": return RQStatusStyle(family: .orange, label: "In review")
         case "approved": return RQStatusStyle(family: .green, label: "Approved")
         case "rejected": return RQStatusStyle(family: .red, label: "Rejected")
+        // A GitHub merge that failed (trm-backend-go CrStatusFailed).
+        case "failed": return RQStatusStyle(family: .red, label: "Failed")
         case "deployed": return RQStatusStyle(family: .purple, label: "Deployed")
         case "transported": return RQStatusStyle(family: .purple, label: "Transported")
         case "closed": return RQStatusStyle(family: .muted, label: "Closed")

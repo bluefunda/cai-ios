@@ -124,6 +124,11 @@ struct ChangeRequest: Identifiable {
     var assignedToUserId: String? = nil   // changeRequest.assignedTo — a user id or null; name and
     var assignedToName: String? = nil     // avatar from the top-level userProfile, as for the
     var assignedToAvatarURL: String? = nil  // requester (see ChangeRequestService.resolveNames)
+    /// The order of the template's GitHub merge step (`templateData.workflow`), or nil:
+    /// see RequestsMergeModels.swift.
+    var mergeStepOrder: Int? = nil
+    /// Why the request failed: changeRequest.failureReason, statusReason or mergeError.
+    var failureReason: String? = nil
 
     /// The web offers Edit and Delete only at the first stage (changeRequestDetail.js). A
     /// request with no stages (created without a template) has nothing to be past.
@@ -241,11 +246,12 @@ extension ChangeRequest: Decodable {
         case stage, stageData, templateData
     }
     private enum TemplateKeys: String, CodingKey {
-        case kind
+        case kind, workflow
     }
     private enum CoreKeys: String, CodingKey {
         case id, description, shortDescription, status, requestedBy, projectId, platform, createdAt
         case stage, totalStages, stageStatus, archive, ticketUrl, assignedTo
+        case failureReason, statusReason, mergeError
     }
     private enum LabelKeys: String, CodingKey {
         case type
@@ -304,69 +310,16 @@ extension ChangeRequest: Decodable {
         if let template = try? envelope.nestedContainer(keyedBy: TemplateKeys.self, forKey: .templateData) {
             templateKind = ((try? template.decodeIfPresent(String.self, forKey: .kind)) ?? nil)
                 .flatMap { $0.isEmpty ? nil : $0 }
+            mergeStepOrder = Self.mergeStepOrder(
+                ((try? template.decodeIfPresent([ChangeRequestTemplateStep].self, forKey: .workflow)) ?? nil) ?? [])
         }
+        failureReason = Self.firstReason([CoreKeys.failureReason, .statusReason, .mergeError]
+            .map { key in (try? core.decodeIfPresent(String.self, forKey: key)) ?? nil })
     }
 }
 
 // Fixtures/tests construct ChangeRequest via the compiler-synthesized memberwise init
 // (the custom Decodable init above lives in an extension, so it doesn't suppress it).
-
-/// The full real status vocabulary, confirmed against trm's own Kanban board keys
-/// (changeRequestHome.js's `taskList` state: blocked/planned/inprogress/completed) and its
-/// list-view label mapping — only four values exist on the wire, not the larger guessed set
-/// this used to carry.
-enum ChangeRequestStatus: Hashable {
-    case blocked
-    case planned
-    case inProgress
-    case completed
-    /// Anything the wire sends that doesn't match a known case — displayed as-is rather
-    /// than silently dropped or crashing decode.
-    case other(String)
-
-    /// Matches trm's own Kanban column order (changeRequestHome.js's `taskList` state).
-    static var allCases: [ChangeRequestStatus] {
-        [.blocked, .planned, .inProgress, .completed]
-    }
-
-    init(raw: String) {
-        let normalized = raw.lowercased()
-            .replacingOccurrences(of: "_", with: "")
-            .replacingOccurrences(of: "-", with: "")
-            .replacingOccurrences(of: " ", with: "")
-        switch normalized {
-        case "blocked": self = .blocked
-        case "planned": self = .planned
-        case "inprogress", "progress": self = .inProgress
-        case "completed", "complete": self = .completed
-        default: self = .other(raw)
-        }
-    }
-
-    /// The exact wire value — used to build server-side filter query params
-    /// (matches trm's own lowercase, no-separator status strings).
-    var rawValue: String {
-        switch self {
-        case .blocked: return "blocked"
-        case .planned: return "planned"
-        case .inProgress: return "inprogress"
-        case .completed: return "completed"
-        case .other(let raw): return raw
-        }
-    }
-
-    /// Matches trm's own list-view label mapping exactly: `inprogress` → "In Progress",
-    /// everything else shown as-is with CSS `text-transform: capitalize`.
-    var displayName: String {
-        switch self {
-        case .blocked: return "Blocked"
-        case .planned: return "Planned"
-        case .inProgress: return "In Progress"
-        case .completed: return "Completed"
-        case .other(let raw): return raw.isBlank ? "Unknown" : raw.capitalized
-        }
-    }
-}
 
 /// One entry in a change request's embedded activity/status-change timeline
 /// (`userTimeline` in the wire format) — this *is* the "logs" feature, there's no
@@ -861,6 +814,9 @@ struct ProjectDetail: Identifiable, Hashable {
     var createdById: String? = nil
     /// Archived projects are listed under Projects' Archived tab.
     var archived = false
+    /// The project's default request template (a uuid), or nil for none: every new
+    /// request in the project follows its steps.
+    var templateId: String? = nil
 }
 
 /// `projectUsers` entries — confirmed against trm-backend-go's `projectUser` struct
@@ -881,7 +837,7 @@ struct ProjectTeamMember: Identifiable, Decodable, Hashable {
 extension ProjectDetail: Decodable {
     private enum CodingKeys: String, CodingKey {
         case id, name, description, jira, projectTypeData, ownerUser, requestCount, projectUsers, repos
-        case owner, projectType, createdBy, archived
+        case owner, projectType, createdBy, archived, templateId
     }
     private enum LabelKeys: String, CodingKey { case description }
     private enum UserKeys: String, CodingKey { case name }
@@ -904,6 +860,7 @@ extension ProjectDetail: Decodable {
         projectTypeId = ((try? container.decodeIfPresent(String.self, forKey: .projectType)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
         createdById = ((try? container.decodeIfPresent(String.self, forKey: .createdBy)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
         archived = ((try? container.decodeIfPresent(Bool.self, forKey: .archived)) ?? nil) ?? false
+        templateId = ((try? container.decodeIfPresent(String.self, forKey: .templateId)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
 
         if let typeContainer = try? container.nestedContainer(keyedBy: LabelKeys.self, forKey: .projectTypeData) {
             projectTypeLabel = (try? typeContainer.decodeIfPresent(String.self, forKey: .description)) ?? nil

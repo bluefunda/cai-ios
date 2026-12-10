@@ -76,7 +76,8 @@ final class ProjectsListViewModel: ObservableObject {
 // MARK: - New / Edit Project
 // The web's CreateUpdateProjectForm: name, description, project type and owner, all
 // required. The ticket link isn't on the form any more; an existing one is sent back
-// unchanged. A new project's owner starts as the signed-in user; editing starts from the
+// unchanged. Default template (optional): the template every new request in the project
+// gets. A new project's owner starts as the signed-in user; editing starts from the
 // project's own values.
 
 @MainActor
@@ -86,8 +87,11 @@ final class ProjectFormViewModel: ObservableObject {
     @Published var projectTypeId: String?
     @Published var ownerId: String?
     @Published var ticketUrl = ""
+    /// The default template's id; nil for None.
+    @Published var templateId: String?
 
     @Published private(set) var projectTypes: [RQConfigItem] = []
+    @Published private(set) var templates: [RQRequestTemplate] = []
     @Published private(set) var users: [UserOption] = []
     @Published private(set) var isLoadingOptions = false
     @Published private(set) var isSaving = false
@@ -96,6 +100,7 @@ final class ProjectFormViewModel: ObservableObject {
     private let projectService: ProjectServicing
     private let projectTypesSource: () async throws -> [RQConfigItem]
     private let usersSource: () async throws -> [UserOption]
+    private let templatesSource: () async throws -> [RQRequestTemplate]
     private let currentUserId: String
     /// The project being edited; nil for a new one.
     let editing: ProjectDetail?
@@ -103,11 +108,13 @@ final class ProjectFormViewModel: ObservableObject {
     init(projectService: ProjectServicing,
          projectTypes: @escaping () async throws -> [RQConfigItem],
          users: @escaping () async throws -> [UserOption],
+         templates: @escaping () async throws -> [RQRequestTemplate] = { [] },
          currentUserId: String,
          editing: ProjectDetail? = nil) {
         self.projectService = projectService
         self.projectTypesSource = projectTypes
         self.usersSource = users
+        self.templatesSource = templates
         self.currentUserId = currentUserId
         self.editing = editing
         if let editing {
@@ -116,6 +123,7 @@ final class ProjectFormViewModel: ObservableObject {
             projectTypeId = editing.projectTypeId
             ownerId = editing.ownerId
             ticketUrl = editing.jira ?? ""
+            templateId = editing.templateId
         }
     }
 
@@ -130,7 +138,10 @@ final class ProjectFormViewModel: ObservableObject {
         do {
             async let types = projectTypesSource()
             async let people = usersSource()
+            // A template list that fails leaves only None (and the project's own) to choose.
+            async let templateList = (try? await templatesSource()) ?? []
             (projectTypes, users) = try await (types, people)
+            templates = await templateList
             if ownerId == nil, users.contains(where: { $0.id == currentUserId }) { ownerId = currentUserId }
         } catch {
             self.error = error.localizedDescription
@@ -142,7 +153,17 @@ final class ProjectFormViewModel: ObservableObject {
         return NewProjectPayload(
             name: name.trimmedValue, description: description.trimmedValue, owner: ownerId,
             createdBy: currentUserId, updatedBy: currentUserId, projectType: projectTypeId,
-            ticketUrl: ticketUrl.trimmedValue)
+            ticketUrl: ticketUrl.trimmedValue, templateId: templateId)
+    }
+
+    /// Active templates, plus the project's own even when inactive or not listed.
+    var templateChoices: [(id: String, name: String)] {
+        var choices = templates.filter { $0.isActive || $0.id == templateId }
+            .map { (id: $0.id, name: $0.name.isEmpty ? "Untitled template" : $0.name) }
+        if let id = templateId, !choices.contains(where: { $0.id == id }) {
+            choices.insert((id: id, name: "Current template"), at: 0)
+        }
+        return choices
     }
 
     /// The project type choices, keeping the project's own type when the list doesn't
@@ -168,7 +189,8 @@ final class ProjectFormViewModel: ObservableObject {
         guard let editing, let id = Int(editing.id), let payload = makePayload() else { return nil }
         return ProjectUpdatePayload(
             id: id, name: payload.name, description: payload.description, owner: payload.owner,
-            projectType: payload.projectType, jira: payload.ticketUrl, updatedBy: currentUserId)
+            projectType: payload.projectType, jira: payload.ticketUrl, updatedBy: currentUserId,
+            templateId: templateId)
     }
 
     /// True once saved.

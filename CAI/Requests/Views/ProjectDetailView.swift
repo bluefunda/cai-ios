@@ -58,6 +58,8 @@ private struct ProjectDetailBody: View {
     @State private var showFilterSheet = false
     @State private var showCreateSheet = false
     @State private var showEditSheet = false
+    /// The default template's name; the project row carries only its id.
+    @State private var templateName: String?
     @State private var confirmArchive = false
     /// A request just created here: pushed over the project, so its back returns here.
     @State private var createdRequestId: String?
@@ -131,6 +133,7 @@ private struct ProjectDetailBody: View {
                     projectService: services.projectService,
                     projectTypes: { try await services.adminService.configList(.projectTypes) },
                     users: { try await services.referenceDataService.users(forceRefresh: false) },
+                    templates: { try await services.adminService.templates() },
                     currentUserId: userId,
                     editing: project
                 ), onCreated: {
@@ -162,6 +165,7 @@ private struct ProjectDetailBody: View {
             await model.load(forceRefresh: true)
             await reposModel?.load()
         }
+        .task(id: model.project?.templateId) { await loadTemplateName() }
         .sheet(isPresented: $showFilterSheet) {
             // People: Me, then the project's team (web #322).
             ChangeRequestFilterSheet(model: requests, people: model.filterPeople)
@@ -187,6 +191,13 @@ private struct ProjectDetailBody: View {
                 ProgressView()
             }
         }
+    }
+
+    private func loadTemplateName() async {
+        templateName = nil
+        guard let templateId = model.project?.templateId, let services = state.services,
+              let templates = try? await services.adminService.templates() else { return }
+        templateName = templates.first { $0.id == templateId }?.name
     }
 
     /// Saves the flag, then refreshes Projects so the project shows under the right tab.
@@ -225,6 +236,12 @@ private struct ProjectDetailBody: View {
                 Label("Owned by \(owner)", systemImage: "person")
                     .font(RQFont.meta)
                     .foregroundStyle(.secondary)
+            }
+            if project.templateId != nil {
+                Label("Default template: \(templateName ?? "…")", systemImage: "doc.on.doc")
+                    .font(RQFont.meta)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("projects.defaultTemplate")
             }
             if let description = project.description, !description.isBlank {
                 Text(description)

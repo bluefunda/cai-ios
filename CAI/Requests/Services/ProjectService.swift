@@ -55,9 +55,11 @@ struct NewProjectPayload: Encodable, Equatable {
     var jira: String { ticketUrl }
     /// Legacy and always empty: repositories are bound on the project page.
     var repos: [String] = []
+    /// The project's default request template (a uuid); sent as null for none.
+    var templateId: String? = nil
 
     private enum CodingKeys: String, CodingKey {
-        case archive, name, description, owner, createdBy, updatedBy, projectType, ticketUrl, jira, repos
+        case archive, name, description, owner, createdBy, updatedBy, projectType, ticketUrl, jira, repos, templateId
     }
 
     func encode(to encoder: Encoder) throws {
@@ -72,11 +74,13 @@ struct NewProjectPayload: Encodable, Equatable {
         try c.encode(ticketUrl, forKey: .ticketUrl)
         try c.encode(jira, forKey: .jira)
         try c.encode(repos, forKey: .repos)
+        try c.encode(templateId, forKey: .templateId)
     }
 }
 
 /// PUT /projects (through trm-bff to trm-backend-go): the id in the body, and only the
 /// edited fields; the backend skips empty ones, so team and repos are left alone.
+/// templateId is always sent, so null clears the default template.
 struct ProjectUpdatePayload: Encodable, Equatable {
     let id: Int
     let name: String
@@ -85,6 +89,23 @@ struct ProjectUpdatePayload: Encodable, Equatable {
     let projectType: String
     let jira: String
     let updatedBy: String
+    var templateId: String? = nil
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, description, owner, projectType, jira, updatedBy, templateId
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(description, forKey: .description)
+        try c.encode(owner, forKey: .owner)
+        try c.encode(projectType, forKey: .projectType)
+        try c.encode(jira, forKey: .jira)
+        try c.encode(updatedBy, forKey: .updatedBy)
+        try c.encode(templateId, forKey: .templateId)
+    }
 }
 
 /// PUT /projects with the id and the archive flag only. trm-backend-go writes the flag

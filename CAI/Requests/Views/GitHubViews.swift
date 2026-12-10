@@ -10,7 +10,7 @@ import AuthenticationServices
 
 /// A capsule label (account status, issue state) in the status tokens.
 struct GitHubPill: View {
-    enum Tone { case green, red, neutral }
+    enum Tone { case green, blue, red, neutral }
 
     let text: String
     let tone: Tone
@@ -29,6 +29,7 @@ struct GitHubPill: View {
     private var fill: Color {
         switch tone {
         case .green: return BFColor.statusGreenFill
+        case .blue: return BFColor.statusBlueFill
         case .red: return BFColor.statusRedFill
         case .neutral: return BFColor.statusNeutralFill
         }
@@ -37,6 +38,7 @@ struct GitHubPill: View {
     private var textColor: Color {
         switch tone {
         case .green: return BFColor.statusGreenText
+        case .blue: return BFColor.statusBlueText
         case .red: return BFColor.statusRedText
         case .neutral: return BFColor.statusNeutralText
         }
@@ -650,6 +652,7 @@ struct GitHubIssuesTab: View {
     @ObservedObject var state: RequestsState
     @EnvironmentObject private var workspace: WorkspaceStore
     @State private var pendingUnlink: GitHubIssueLink?
+    @State private var pendingPullUnlink: GitHubPullRequestLink?
 
     init(model: @autoclosure @escaping () -> GitHubIssuesViewModel, state: RequestsState) {
         _model = StateObject(wrappedValue: model())
@@ -668,6 +671,9 @@ struct GitHubIssuesTab: View {
         .sheet(item: $model.dialogMode) { mode in
             GitHubIssueSheet(model: model, mode: mode)
         }
+        .sheet(item: $model.picker) { kind in
+            GitHubLinkPickerSheet(model: model, kind: kind)
+        }
         .confirmationDialog(
             "Unlink \(pendingUnlink.map { "\($0.repoFullName)#\($0.number)" } ?? "")?",
             isPresented: Binding(get: { pendingUnlink != nil }, set: { if !$0 { pendingUnlink = nil } }),
@@ -681,6 +687,19 @@ struct GitHubIssuesTab: View {
         } message: { _ in
             Text("The issue is removed from this change request only. Nothing changes on GitHub: the issue stays open or closed as it is.")
         }
+        .confirmationDialog(
+            "Unlink \(pendingPullUnlink.map { "\($0.repoFullName)#\($0.number)" } ?? "")?",
+            isPresented: Binding(get: { pendingPullUnlink != nil }, set: { if !$0 { pendingPullUnlink = nil } }),
+            titleVisibility: .visible,
+            presenting: pendingPullUnlink
+        ) { link in
+            Button("Unlink", role: .destructive) {
+                Task { await model.unlinkPull(link) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("The pull request is removed from this change request only, so it won’t be merged on approval. Nothing changes on GitHub.")
+        }
         .task { await model.load() }
     }
 
@@ -690,13 +709,10 @@ struct GitHubIssuesTab: View {
         case .loading:
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .failed(.error):
-            RequestsErrorCard(message: "Could not load the linked issues.") {
-                Task { await model.retry() }
-            }
-        case .failed(let failure):
-            message(failureMessage(failure))
-        case .ready:
+        // Without the integration (or this tenant), both sections would say the same.
+        case .failed(.publicTenant), .failed(.unavailable), .failed(.forbidden):
+            if case .failed(let failure) = model.state { message(failureMessage(failure)) }
+        default:
             ready
         }
     }
@@ -718,61 +734,127 @@ struct GitHubIssuesTab: View {
     }
 
     private var ready: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: BFSpacing._2) {
-                Spacer()
-                Button { model.openDialog(.link) } label: {
-                    Label("Link existing", systemImage: "link")
-                        .font(RQFont.body)
-                }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("requests.github.link")
-                Button { model.openDialog(.create) } label: {
-                    Label("Create issue", systemImage: "plus")
-                        .font(RQFont.body)
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("requests.github.create")
-            }
-            .controlSize(.small)
-            .tint(BFColor.primary)
-            .disabled(!model.hasRepos)
-            .bfPointerHover()
-            .padding(.horizontal, BFSpacing._4)
-            .padding(.vertical, BFSpacing._2)
-
+        List {
             if model.repos == nil {
                 GitHubLoadingRow(label: "Loading repositories…")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, BFSpacing._4)
+                    .listRowBackground(BFColor.surfaceCanvas)
+                    .listRowSeparator(.hidden)
             } else if !model.hasRepos {
                 noReposHint
-                    .padding(.horizontal, BFSpacing._4)
-                    .padding(.bottom, BFSpacing._2)
+                    .listRowBackground(BFColor.surfaceCanvas)
+                    .listRowSeparator(.hidden)
             }
 
-            if model.links.isEmpty {
-                ContentUnavailableView {
-                    Label { Text("No linked issues") } icon: { GitHubMarkIcon(size: 28) }
-                } description: {
-                    Text("No GitHub issues are linked to this change request yet.")
-                }
-            } else {
-                List(model.links) { link in
-                    IssueLinkRow(link: link, linkedByName: link.linkedBy.map(model.userName)) {
-                        pendingUnlink = link
+            Section {
+                issueRows
+            } header: {
+                sectionHeader("Issues") {
+                    Button { model.openPicker(.issue) } label: {
+                        Label("Link issue", systemImage: "link")
                     }
-                    .swipeActions {
-                        Button("Unlink", role: .destructive) { pendingUnlink = link }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("requests.github.link")
+                    Button { model.openDialog(.create) } label: {
+                        Label("Create issue", systemImage: "plus")
                     }
-                    .listRowBackground(BFColor.surfaceCanvas)
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("requests.github.create")
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .accessibilityLabel("Linked GitHub issues")
+            }
+
+            Section {
+                pullRows
+            } header: {
+                sectionHeader("Pull requests", showsActions: model.pullState == .ready) {
+                    Button { model.openPicker(.pull) } label: {
+                        Label("Link pull request", systemImage: "link")
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("requests.github.linkPull")
+                }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .accessibilityLabel("Linked GitHub issues and pull requests")
+    }
+
+    private func sectionHeader<Actions: View>(_ title: String, showsActions: Bool = true,
+                                              @ViewBuilder actions: () -> Actions) -> some View {
+        HStack(spacing: BFSpacing._2) {
+            RQFieldLabel(title)
+            Spacer(minLength: BFSpacing._2)
+            if showsActions {
+                actions()
+                    .font(RQFont.body)
+                    .controlSize(.small)
+                    .tint(BFColor.primary)
+                    .disabled(!model.hasRepos)
+                    .bfPointerHover()
+            }
+        }
+        .textCase(nil)
+        .padding(.vertical, BFSpacing._1)
+    }
+
+    @ViewBuilder
+    private var issueRows: some View {
+        if case .failed = model.state {
+            sectionError("Could not load the linked issues.") { await model.retry() }
+        } else if model.links.isEmpty {
+            emptyRow("No GitHub issues are linked to this change request yet.")
+        } else {
+            ForEach(model.links) { link in
+                IssueLinkRow(link: link, linkedByName: link.linkedBy.map(model.userName)) {
+                    pendingUnlink = link
+                }
+                .swipeActions {
+                    Button("Unlink", role: .destructive) { pendingUnlink = link }
+                }
+                .listRowBackground(BFColor.surfaceCanvas)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var pullRows: some View {
+        switch model.pullState {
+        case .loading:
+            GitHubLoadingRow(label: "Loading pull requests…")
+                .listRowBackground(BFColor.surfaceCanvas)
+        case .failed:
+            sectionError("Could not load the linked pull requests.") { await model.retryPulls() }
+        case .ready where model.pullLinks.isEmpty:
+            emptyRow("No pull requests are linked to this change request yet.")
+        case .ready:
+            ForEach(model.pullLinks) { link in
+                PullRequestLinkRow(link: link) { pendingPullUnlink = link }
+                    .swipeActions {
+                        Button("Unlink", role: .destructive) { pendingPullUnlink = link }
+                    }
+                    .listRowBackground(BFColor.surfaceCanvas)
+            }
+        }
+    }
+
+    private func emptyRow(_ text: String) -> some View {
+        Text(text)
+            .font(RQFont.meta)
+            .foregroundStyle(.secondary)
+            .listRowBackground(BFColor.surfaceCanvas)
+            .listRowSeparator(.hidden)
+    }
+
+    private func sectionError(_ text: String, retry: @escaping () async -> Void) -> some View {
+        HStack(spacing: BFSpacing._2) {
+            Text(text).font(RQFont.meta).foregroundStyle(.secondary)
+            Button("Retry") { Task { await retry() } }
+                .font(RQFont.meta.weight(.semibold))
+                .buttonStyle(.borderless)
+                .bfPointerHover()
+        }
+        .listRowBackground(BFColor.surfaceCanvas)
+        .listRowSeparator(.hidden)
     }
 
     /// Where to bind a repository, and where an admin connects GitHub.
@@ -809,6 +891,49 @@ struct GitHubIssuesTab: View {
     }
 }
 
+private struct UnlinkButton: View {
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "minus.circle")
+                .foregroundStyle(BFColor.errorDelete)
+        }
+        .buttonStyle(.borderless)
+        .help("Unlink")
+        .accessibilityLabel("Unlink \(label)")
+        .bfPointerHover()
+        .accessibilityIdentifier("requests.github.unlink")
+    }
+}
+
+/// The repo, the linked number and its state, as each linked row starts.
+private struct LinkHead: View {
+    let repoFullName: String
+    let number: Int
+    let url: URL?
+    let stateLabel: String
+    let tone: GitHubPill.Tone
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(repoFullName)
+                .font(RQFont.meta)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            if let url {
+                Link("#\(number)", destination: url)
+                    .font(RQFont.number)
+                    .bfPointerHover()
+            } else {
+                Text("#\(number)").font(RQFont.number)
+            }
+            GitHubPill(text: stateLabel, tone: tone)
+        }
+    }
+}
+
 private struct IssueLinkRow: View {
     let link: GitHubIssueLink
     let linkedByName: String?
@@ -824,20 +949,8 @@ private struct IssueLinkRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: BFSpacing._3) {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(link.repoFullName)
-                        .font(RQFont.meta)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    if let url = link.issueURL {
-                        Link("#\(link.number)", destination: url)
-                            .font(RQFont.number)
-                            .bfPointerHover()
-                    } else {
-                        Text("#\(link.number)").font(RQFont.number)
-                    }
-                    GitHubPill(text: link.stateLabel, tone: link.isOpen ? .green : .neutral)
-                }
+                LinkHead(repoFullName: link.repoFullName, number: link.number, url: link.issueURL,
+                         stateLabel: link.stateLabel, tone: link.isOpen ? .green : .neutral)
                 Text(link.title)
                     .font(RQFont.body)
                     .foregroundStyle(.primary)
@@ -847,21 +960,168 @@ private struct IssueLinkRow: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            Button(action: onUnlink) {
-                Image(systemName: "minus.circle")
-                    .foregroundStyle(BFColor.errorDelete)
-            }
-            .buttonStyle(.borderless)
-            .help("Unlink")
-            .accessibilityLabel("Unlink \(link.repoFullName)#\(link.number)")
-            .bfPointerHover()
-            .accessibilityIdentifier("requests.github.unlink")
+            UnlinkButton(label: "\(link.repoFullName)#\(link.number)", action: onUnlink)
         }
         .padding(.vertical, 4)
     }
 }
 
-/// Create a GitHub issue, or link an existing one.
+private struct PullRequestLinkRow: View {
+    let link: GitHubPullRequestLink
+    let onUnlink: () -> Void
+
+    private var tone: GitHubPill.Tone {
+        switch link.displayState {
+        case "open": return .green
+        case "merged": return .blue
+        default: return .neutral
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: BFSpacing._3) {
+            VStack(alignment: .leading, spacing: 3) {
+                LinkHead(repoFullName: link.repoFullName, number: link.number, url: link.pullURL,
+                         stateLabel: link.stateLabel, tone: tone)
+                Text(link.title)
+                    .font(RQFont.body)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let mergedAt = link.mergedAt {
+                    Text(["Merged on \(mergedAt.formatted(date: .abbreviated, time: .omitted))", link.shortMergeCommit]
+                            .compactMap { $0 }.joined(separator: " · "))
+                        .font(RQFont.meta)
+                        .foregroundStyle(.secondary)
+                }
+                if let mergeError = link.mergeError {
+                    Text("Merge failed: \(mergeError)")
+                        .font(RQFont.meta)
+                        .foregroundStyle(BFColor.statusRedText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+            UnlinkButton(label: "\(link.repoFullName)#\(link.number)", action: onUnlink)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// Link an issue or a pull request: a repository, then its open issues or pull requests,
+/// searchable, each with Link. Ones already linked say so.
+private struct GitHubLinkPickerSheet: View {
+    @ObservedObject var model: GitHubIssuesViewModel
+    let kind: GitHubLinkKind
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Repository", selection: $model.pickerRepoId) {
+                        Text("Select…").tag("")
+                        ForEach(model.repos ?? []) { repo in
+                            Text(repo.fullName).tag(repo.id)
+                        }
+                    }
+                    .disabled(model.isSaving)
+                    .accessibilityIdentifier("requests.github.pickerRepo")
+                    if !model.pickerRepoId.isEmpty {
+                        HStack(spacing: BFSpacing._2) {
+                            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                            TextField("Title or number", text: $model.pickerQuery)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .accessibilityLabel(kind.searchLabel)
+                                .accessibilityIdentifier("requests.github.pickerSearch")
+                        }
+                        .disabled(model.isSaving)
+                    }
+                }
+                if !model.pickerRepoId.isEmpty {
+                    results
+                }
+                if model.isSaving {
+                    Section {
+                        HStack(alignment: .firstTextBaseline, spacing: BFSpacing._2) {
+                            ProgressView().controlSize(.small)
+                            Text(kind.progressText + (model.isSlow
+                                ? " GitHub is taking a while; this can take up to 20 seconds. Keep this window open."
+                                : ""))
+                                .font(RQFont.meta)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                if let error = model.dialogError {
+                    Section {
+                        Text(error).foregroundStyle(.red).font(RQFont.meta)
+                    }
+                }
+            }
+            .navigationTitle(kind.pickerTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { model.closePicker() }
+                        .disabled(model.isSaving)
+                }
+            }
+            .interactiveDismissDisabled(model.isSaving)
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    @ViewBuilder
+    private var results: some View {
+        Section("Open \(kind.noun)s") {
+            if let items = model.pickerResults {
+                if let error = model.pickerSearchError {
+                    Text(error).foregroundStyle(.red).font(RQFont.meta)
+                } else if items.isEmpty {
+                    let query = model.pickerQuery.trimmedValue
+                    Text(query.isEmpty ? kind.noResults : "No open \(kind.noun)s match “\(query)”.")
+                        .font(RQFont.meta)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(items) { item in
+                        row(item)
+                    }
+                }
+            } else {
+                GitHubLoadingRow(label: "Loading \(kind.noun)s…")
+            }
+        }
+    }
+
+    private func row(_ item: GitHubPickerItem) -> some View {
+        let linked = model.isLinked(item)
+        let meta = [item.author.isEmpty ? nil : item.author,
+                    item.updatedAt.map { "updated \($0.formatted(date: .abbreviated, time: .omitted))" }]
+            .compactMap { $0 }.joined(separator: " · ")
+        return HStack(spacing: BFSpacing._3) {
+            VStack(alignment: .leading, spacing: 2) {
+                (Text("#\(item.number) ").font(RQFont.number).foregroundStyle(.secondary)
+                    + Text(item.title).font(RQFont.body))
+                    .fixedSize(horizontal: false, vertical: true)
+                if !meta.isEmpty {
+                    Text(meta).font(RQFont.meta).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+            Button(linked ? "Linked" : model.linkingNumber == item.number ? "Linking…" : "Link") {
+                Task { await model.link(item) }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .disabled(model.isSaving || linked)
+            .accessibilityLabel(linked ? "#\(item.number) is linked" : "Link #\(item.number)")
+            .accessibilityIdentifier("requests.github.pickerLink")
+        }
+    }
+}
+
+/// Create a GitHub issue (the view model can still link one by number).
 private struct GitHubIssueSheet: View {
     @ObservedObject var model: GitHubIssuesViewModel
     let mode: GitHubIssueMode

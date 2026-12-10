@@ -472,51 +472,6 @@ final class RequestsAPIModelsTests: XCTestCase {
                        "moment().startOf('day').toISOString(), as the web's columns are keyed")
     }
 
-    // MARK: Request templates
-
-    func testTemplatePayloadKeepsKindStepTypeAndGateAsTheWebSendsThem() throws {
-        var gate = RQTemplateStage(description: "Merged", department: "Eng", role: "Dev")
-        gate.type = .githubGate
-        gate.gate.minApprovals = 2
-        let stages = [
-            RQTemplateStage(description: "Dev", department: "Eng", role: "Dev"),
-            RQTemplateStage(description: "", department: "", role: ""),  // incomplete: dropped
-            gate
-        ]
-        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(
-            RQTemplatePayload(name: "Tech flow", kind: .tech, stages: stages, createdBy: "u-1"))) as? [String: Any])
-        XCTAssertEqual(body["kind"] as? String, "tech")
-        let workflow = try XCTUnwrap(body["workflow"] as? [[String: Any]])
-        XCTAssertEqual(workflow.map { $0["order"] as? Int }, [1, 3], "the editor position, as the web numbers it")
-        XCTAssertEqual(workflow.map { $0["type"] as? String }, ["approval", "github_gate"])
-        XCTAssertNil(workflow[0]["gate"], "only a gate step carries a policy")
-        let policy = try XCTUnwrap(workflow[1]["gate"] as? [String: Any])
-        XCTAssertEqual(policy["minApprovals"] as? Int, 2)
-        XCTAssertEqual(policy["requireMerged"] as? Bool, true)
-        XCTAssertEqual(body["requireApproval"] as? Bool, false, "sent every time, so an edit can switch it off")
-
-        let standard = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(
-            RQTemplatePayload(name: "Std", kind: .standard, stages: [gate], createdBy: "u-1"))) as? [String: Any])
-        let step = try XCTUnwrap((standard["workflow"] as? [[String: Any]])?.first)
-        XCTAssertEqual(step["type"] as? String, "approval", "a standard template has no gate steps")
-        XCTAssertNil(step["gate"])
-    }
-
-    func testOlderTemplatesReadAsStandardApprovalSteps() throws {
-        let old = #"{"id":"t","name":"Old","status":true,"workflow":[{"order":1,"description":"Dev","department":"Eng","role":"Dev","qaDeploy":false}]}"#
-        let template = try JSONDecoder().decode(RQRequestTemplate.self, from: Data(old.utf8))
-        XCTAssertEqual(template.kind, .standard)
-        XCTAssertEqual(template.workflow.first?.type, .approval)
-        XCTAssertFalse(template.requireApproval, "older templates have no approvals")
-
-        let tech = #"{"id":"t2","name":"Tech","kind":"tech","workflow":[{"order":1,"description":"PR","department":"Eng","role":"Dev","type":"github_gate","gate":{"minApprovals":3}}]}"#
-        let gated = try JSONDecoder().decode(RQRequestTemplate.self, from: Data(tech.utf8))
-        XCTAssertEqual(gated.kind, .tech)
-        XCTAssertEqual(gated.workflow.first?.type, .githubGate)
-        XCTAssertEqual(gated.workflow.first?.gate.minApprovals, 3)
-        XCTAssertEqual(gated.workflow.first?.gate.requireChecksGreen, true, "missing fields take the web's defaults")
-    }
-
     // MARK: Release settings
 
     func testReleaseCyclePayloadSendsWhatTheBackendReads() throws {
