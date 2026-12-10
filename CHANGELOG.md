@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.35.0](https://github.com/bluefunda/cai-ios/compare/v2.34.0...v2.35.0) (2026-12-10)
+
+
+### Features
+
+* **requests:** templates with a merge step, PR linking and merge statuses ([08c323b](https://github.com/bluefunda/cai-ios/commit/08c323b029ce94669cd6e1e95b67eb35da4cae20))
+* **requests:** templates with a merge step, PR linking and merge statuses ([d583ff6](https://github.com/bluefunda/cai-ios/commit/d583ff69403545977255da9f1b342174c1859015))
+
 ## [2.34.0](https://github.com/bluefunda/cai-ios/compare/v2.33.0...v2.34.0) (2026-12-05)
 
 
