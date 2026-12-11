@@ -1,1 +1,11 @@
-This release includes bug fixes and performance improvements.
+New in this release:
+• Request Templates are back: name the steps, drag to reorder, and mark one step to merge GitHub pull requests when it's approved
+• Set a default template on a project; new requests in it start with those steps
+• Link GitHub issues and pull requests to a request by picking them from the project's repositories
+• Approving the merge step merges the linked pull requests to main; the request moves on, or completes, by itself
+• If a merge fails, the request shows why, with Retry merge
+• Linked issues close automatically when the request completes
+• Approved and Failed statuses show on the board under In progress, and in the filters
+• Assistant answers now read as plain text on the page, and tables show as real tables on Mac
+
+Plus bug fixes and performance improvements.
