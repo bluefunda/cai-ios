@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.36.1](https://github.com/bluefunda/cai-ios/compare/v2.36.0...v2.36.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **requests:** hide archived projects and inactive people in pickers ([2173b62](https://github.com/bluefunda/cai-ios/commit/2173b62fe438a3a7eaad0c2d4158340e9e0c1b23))
+* **requests:** hide archived projects and inactive people in pickers ([b4aaed3](https://github.com/bluefunda/cai-ios/commit/b4aaed380585da90a9a128815a24ea6157b22615))
+
 ## [2.36.0](https://github.com/bluefunda/cai-ios/compare/v2.35.1...v2.36.0) (2026-12-11)
 
 
