@@ -72,13 +72,26 @@ final class ChangeRequestListViewModelTests: XCTestCase {
 
     // MARK: Server-side search and status
 
-    private final class FilterRecordingService: ChangeRequestServicing {
-        var filters: [ChangeRequestFilter] = []
-        var rows: [ChangeRequest] = []
+    // Each filter change starts a load on its own task, and the async service methods run
+    // off the main actor, so overlapping loads call listChangeRequests concurrently. The lock
+    // keeps those calls (and the test's reads) from racing on the arrays, which crashed or
+    // hung the test host on CI ("Restarting after unexpected exit, crash, or test timeout").
+    private final class FilterRecordingService: ChangeRequestServicing, @unchecked Sendable {
+        private let lock = NSLock()
+        private var _filters: [ChangeRequestFilter] = []
+        private var _rows: [ChangeRequest] = []
+
+        var filters: [ChangeRequestFilter] { lock.withLock { _filters } }
+        var rows: [ChangeRequest] {
+            get { lock.withLock { _rows } }
+            set { lock.withLock { _rows = newValue } }
+        }
 
         func listChangeRequests(filter: ChangeRequestFilter) async throws -> [ChangeRequest] {
-            filters.append(filter)
-            return rows
+            lock.withLock {
+                _filters.append(filter)
+                return _rows
+            }
         }
         func changeRequest(id: String) async throws -> ChangeRequest { rows[0] }
         func create(_ payload: NewChangeRequestPayload) async throws -> ChangeRequest { rows[0] }
