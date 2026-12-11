@@ -131,7 +131,9 @@ struct ProjectService: ProjectServicing {
     }
 
     func listProjects(forceRefresh: Bool = false) async throws -> [RQProject] {
-        try await fetchAll(forceRefresh: forceRefresh).map { RQProject(id: $0.id, name: $0.name, repos: $0.repos) }
+        try await fetchAll(forceRefresh: forceRefresh).map {
+            RQProject(id: $0.id, name: $0.name, repos: $0.repos, isArchived: $0.archived)
+        }
     }
 
     func listProjectDetails(forceRefresh: Bool = false) async throws -> [ProjectDetail] {

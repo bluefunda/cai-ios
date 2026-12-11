@@ -442,9 +442,11 @@ struct RQProject: Identifiable, Decodable, Hashable {
     let name: String
     /// The project's Git repositories, offered on the New Request form for a Git platform.
     var repos: [String] = []
+    /// Archived projects aren't offered on the New and Edit Request forms.
+    var isArchived = false
 
     private enum CodingKeys: String, CodingKey {
-        case id, name
+        case id, name, archived, archive
     }
 
     init(from decoder: Decoder) throws {
@@ -455,14 +457,21 @@ struct RQProject: Identifiable, Decodable, Hashable {
             id = (try? container.decode(String.self, forKey: .id)) ?? UUID().uuidString
         }
         name = (try? container.decodeIfPresent(String.self, forKey: .name)) ?? "Untitled Project"
+        isArchived = Self.isArchived(container.lenient(.archived), legacy: container.lenient(.archive))
+    }
+
+    /// `archived` (model.Project), or `archive` on older payloads; missing is not archived.
+    static func isArchived(_ archived: Bool?, legacy archive: Bool?) -> Bool {
+        archived ?? archive ?? false
     }
 }
 
 extension RQProject {
-    init(id: String, name: String, repos: [String] = []) {
+    init(id: String, name: String, repos: [String] = [], isArchived: Bool = false) {
         self.id = id
         self.name = name
         self.repos = repos
+        self.isArchived = isArchived
     }
 }
 
@@ -736,13 +745,17 @@ struct SeverityOption: Identifiable, Decodable, Hashable {
 struct UserOption: Identifiable, Decodable, Hashable {
     let id: String
     let name: String
+    /// Inactive users aren't offered by the owner and assignee pickers (see `pickable`);
+    /// they still name the requests they own.
+    var isActive = true
 
-    private enum CodingKeys: String, CodingKey { case id, name }
+    private enum CodingKeys: String, CodingKey { case id, name, status }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = (try? container.decode(String.self, forKey: .id)) ?? UUID().uuidString
         name = (try? container.decodeIfPresent(String.self, forKey: .name)) ?? "Unknown"
+        isActive = container.lenientIsActive(.status)
     }
 }
 
@@ -761,9 +774,10 @@ extension SeverityOption {
 }
 
 extension UserOption {
-    init(id: String, name: String) {
+    init(id: String, name: String, isActive: Bool = true) {
         self.id = id
         self.name = name
+        self.isActive = isActive
     }
 }
 
@@ -837,7 +851,7 @@ struct ProjectTeamMember: Identifiable, Decodable, Hashable {
 extension ProjectDetail: Decodable {
     private enum CodingKeys: String, CodingKey {
         case id, name, description, jira, projectTypeData, ownerUser, requestCount, projectUsers, repos
-        case owner, projectType, createdBy, archived, templateId
+        case owner, projectType, createdBy, archived, archive, templateId
     }
     private enum LabelKeys: String, CodingKey { case description }
     private enum UserKeys: String, CodingKey { case name }
@@ -859,7 +873,7 @@ extension ProjectDetail: Decodable {
         ownerId = ((try? container.decodeIfPresent(String.self, forKey: .owner)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
         projectTypeId = ((try? container.decodeIfPresent(String.self, forKey: .projectType)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
         createdById = ((try? container.decodeIfPresent(String.self, forKey: .createdBy)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
-        archived = ((try? container.decodeIfPresent(Bool.self, forKey: .archived)) ?? nil) ?? false
+        archived = RQProject.isArchived(container.lenient(.archived), legacy: container.lenient(.archive))
         templateId = ((try? container.decodeIfPresent(String.self, forKey: .templateId)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
 
         if let typeContainer = try? container.nestedContainer(keyedBy: LabelKeys.self, forKey: .projectTypeData) {

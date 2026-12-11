@@ -311,16 +311,34 @@ final class NewChangeRequestViewModel: ObservableObject {
     /// The chosen project's repositories (the web's `projectData.repos`).
     var repos: [String] { projects.first { $0.id == selectedProjectId }?.repos ?? [] }
 
+    /// The Project picker's choices: no archived projects, but the chosen one stays.
+    var projectChoices: [RQProject] { projects.pickable(keeping: [selectedProjectId]) }
+    /// The Request owner picker's choices: active users, but the chosen one stays.
+    var requestOwnerChoices: [UserOption] { users.pickable(keeping: [selectedOwnerId]) }
+    /// The Assigned to picker's choices: active users, but the chosen one stays.
+    var assigneeChoices: [UserOption] { users.pickable(keeping: [selectedAssigneeId]) }
+
+    /// The stage owners offered: the chosen team's active members, or every active user.
     var ownerChoices: [StageOwnerChoice] {
-        if let team = teams.first(where: { $0.id == selectedTeamId }) {
-            return team.members.map { StageOwnerChoice(id: $0.id, name: $0.name) }
-        }
-        return users.map { StageOwnerChoice(id: $0.id, name: $0.name) }
+        StageOwnerChoice.choices(team: teams.first { $0.id == selectedTeamId }, users: users)
     }
 
+    /// A stage's owner choices, keeping its owner so it still shows: an inactive one, or
+    /// one picked from another team.
+    func ownerChoices(for stage: DraftStage) -> [StageOwnerChoice] {
+        let choices = StageOwnerChoice.choices(team: teams.first { $0.id == selectedTeamId }, users: users,
+                                               keeping: [stage.ownerId])
+        guard let id = stage.ownerId, !choices.contains(where: { $0.id == id }),
+              let name = ownerName(for: stage) else { return choices }
+        return [StageOwnerChoice(id: id, name: name)] + choices
+    }
+
+    /// Looked up among everyone, active or not, so a kept owner has its name.
     func ownerName(for stage: DraftStage) -> String? {
         guard let id = stage.ownerId else { return nil }
-        return (ownerChoices + users.map { StageOwnerChoice(id: $0.id, name: $0.name) })
+        let members = teams.first { $0.id == selectedTeamId }?.members
+            .map { StageOwnerChoice(id: $0.id, name: $0.name) } ?? []
+        return (members + users.map { StageOwnerChoice(id: $0.id, name: $0.name) })
             .first { $0.id == id }?.name
     }
 
@@ -411,7 +429,7 @@ final class NewChangeRequestViewModel: ObservableObject {
         selectedProjectId = lockedProjectId
         selectedRequestTypeId = nil
         selectedSeverityId = nil
-        selectedOwnerId = users.contains(where: { $0.id == currentUserId }) ? currentUserId : nil
+        selectedOwnerId = users.pickable().contains(where: { $0.id == currentUserId }) ? currentUserId : nil
         applyDefaultClassification()
         selectedAssigneeId = nil
         selectedTemplateId = nil
@@ -441,20 +459,22 @@ final class NewChangeRequestViewModel: ObservableObject {
         isDraftRestored = true
     }
 
-    /// Choices whose list no longer has them are left empty rather than shown blank.
+    /// Choices whose list no longer offers them (gone, archived or inactive) are left
+    /// empty rather than shown blank.
     private func apply(_ draft: NewRequestDraft) {
         requestName = draft.requestName
         description = draft.description
         // A hidden field restores nothing, so a saved number isn't sent unseen.
         if offersRequestNumber { requestNumber = draft.requestNumber }
         ticketUrl = draft.ticketUrl
-        if lockedProjectId == nil, let id = draft.projectId, projects.contains(where: { $0.id == id }) {
+        if lockedProjectId == nil, let id = draft.projectId, projects.pickable().contains(where: { $0.id == id }) {
             selectedProjectId = id
         }
         selectedRequestTypeId = draft.requestTypeId.flatMap { id in requestTypes.contains { $0.id == id } ? id : nil }
         selectedSeverityId = draft.severityId.flatMap { id in severities.contains { $0.id == id } ? id : nil }
-        if let id = draft.ownerId, users.contains(where: { $0.id == id }) { selectedOwnerId = id }
-        selectedAssigneeId = draft.assigneeId.flatMap { id in users.contains { $0.id == id } ? id : nil }
+        let offeredUsers = users.pickable()
+        if let id = draft.ownerId, offeredUsers.contains(where: { $0.id == id }) { selectedOwnerId = id }
+        selectedAssigneeId = draft.assigneeId.flatMap { id in offeredUsers.contains { $0.id == id } ? id : nil }
         selectedTeamId = draft.teamId.flatMap { id in teams.contains { $0.id == id } ? id : nil }
         if draft.createGitHubIssue { pendingGitHubIssueRepoId = draft.githubIssueRepoId ?? "" }
         if offersTemplates, let id = draft.templateId, templates.contains(where: { $0.id == id }) {
@@ -483,8 +503,8 @@ final class NewChangeRequestViewModel: ObservableObject {
             async let us = referenceDataService.users(forceRefresh: false)
             (projects, requestTypes, severities, users) = try await (p, rt, sv, us)
             if let lockedProjectId { selectedProjectId = lockedProjectId }
-            // Only someone the picker lists: an id it lacks shows as a blank picker.
-            if selectedOwnerId == nil, let currentUserId, users.contains(where: { $0.id == currentUserId }) {
+            // Only someone the picker offers: an id it lacks shows as a blank picker.
+            if selectedOwnerId == nil, let currentUserId, users.pickable().contains(where: { $0.id == currentUserId }) {
                 selectedOwnerId = currentUserId
             }
         } catch {

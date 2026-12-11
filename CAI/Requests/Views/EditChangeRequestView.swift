@@ -51,6 +51,11 @@ struct EditChangeRequestView: View {
                    uniquingKeysWith: { first, _ in first })
     }
 
+    /// No archived projects, keeping the request's own and the one chosen.
+    private var projectChoices: [RQProject] {
+        projects.pickable(keeping: [selectedProjectId, changeRequest.projectId])
+    }
+
     /// The same required set as create.
     private var isValid: Bool {
         !requestName.trimmedValue.isEmpty && !description.trimmedValue.isEmpty
@@ -79,7 +84,7 @@ struct EditChangeRequestView: View {
                     } else {
                         Picker(required: "Project", selection: $selectedProjectId) {
                             Text("Select…").tag(String?.none)
-                            ForEach(projects) { project in
+                            ForEach(projectChoices) { project in
                                 Text(project.name).tag(String?.some(project.id))
                             }
                         }
@@ -101,11 +106,12 @@ struct EditChangeRequestView: View {
                     }
                     Picker(required: "Request owner", selection: $selectedOwnerId) {
                         Text("Select…").tag(String?.none)
-                        ForEach(users) { user in
+                        ForEach(users.pickable(keeping: [selectedOwnerId, changeRequest.requestedByUserId])) { user in
                             Text(user.name).tag(String?.some(user.id))
                         }
                     }
-                    AssigneePicker(selection: $selectedAssigneeId, users: users,
+                    AssigneePicker(selection: $selectedAssigneeId,
+                                   users: users.pickable(keeping: [selectedAssigneeId, changeRequest.assignedToUserId]),
                                    currentName: changeRequest.assignedToName)
                 }
 
@@ -163,15 +169,15 @@ struct EditChangeRequestView: View {
     }
 
     // As on create: the stage on the left and a plain menu picker on the right. A team
-    // narrows the owners offered, keeping one already picked from elsewhere so it still shows.
+    // narrows the owners offered (active people only), keeping the stage's owner, saved or
+    // picked from elsewhere, so it still shows.
     private func stageOwnerRow(_ stage: RQStage) -> some View {
         let ownerId = stageOwners[stage.order]
-        var choices = teams.first { $0.id == selectedTeamId }
-            .map { $0.members.map { UserChoice(id: $0.id, name: $0.name) } }
-            ?? users.map { UserChoice(id: $0.id, name: $0.name) }
+        var choices = StageOwnerChoice.choices(team: teams.first { $0.id == selectedTeamId }, users: users,
+                                               keeping: [ownerId, stage.ownerId])
         if let ownerId, !choices.contains(where: { $0.id == ownerId }),
            let name = users.first(where: { $0.id == ownerId })?.name {
-            choices.insert(UserChoice(id: ownerId, name: name), at: 0)
+            choices.insert(StageOwnerChoice(id: ownerId, name: name), at: 0)
         }
         return HStack {
             Text("\(stage.order). \(stage.description)")
@@ -191,11 +197,6 @@ struct EditChangeRequestView: View {
             .fixedSize()
         }
         .accessibilityIdentifier("requests.edit.stageOwner")
-    }
-
-    private struct UserChoice: Identifiable {
-        let id: String
-        let name: String
     }
 
     private func save() {
