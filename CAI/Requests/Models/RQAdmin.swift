@@ -17,6 +17,17 @@ extension KeyedDecodingContainer {
         if let int: Int = lenient(key) { return String(int) }
         return nil
     }
+
+    /// A user's `status`: a bool, or text ("active" / "in-active"), read as the web does:
+    /// false, or "in-active" / "inactive" / "false" / "disabled" (any case), is inactive.
+    /// Missing or unreadable counts as active, so nobody is hidden by mistake.
+    func lenientIsActive(_ key: Key) -> Bool {
+        if let flag: Bool = lenient(key) { return flag }
+        if let text: String = lenient(key) {
+            return !["in-active", "inactive", "false", "disabled"].contains(text.lowercased())
+        }
+        return true
+    }
 }
 
 /// `GET /user` row — User Management's list and detail, and Manage Teams' "Add User" list.
@@ -50,15 +61,7 @@ struct RQAdminUser: Identifiable, Decodable, Hashable {
         lastName = c.lenient(.lastName) ?? ""
         department = c.lenient(.department) ?? ""
         role = c.lenient(.role) ?? ""
-        // `status` is a bool; a text status ("active" / "in-active") is read too. Missing
-        // or unreadable counts as active, so nobody is hidden by mistake.
-        if let flag: Bool = c.lenient(.status) {
-            isActive = flag
-        } else if let text: String = c.lenient(.status) {
-            isActive = !["in-active", "inactive", "false", "disabled"].contains(text.lowercased())
-        } else {
-            isActive = true
-        }
+        isActive = c.lenientIsActive(.status)
         let names: [String]? = c.lenient(.teamName)
         let teams: [String]? = c.lenient(.teams)
         teamNames = names ?? teams ?? []

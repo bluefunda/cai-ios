@@ -63,7 +63,7 @@ struct NewChangeRequestView: View {
                     } else {
                         Picker(required: "Project", selection: $model.selectedProjectId) {
                             Text("Select…").tag(String?.none)
-                            ForEach(model.projects) { project in
+                            ForEach(model.projectChoices) { project in
                                 Text(project.name).tag(String?.some(project.id))
                             }
                         }
@@ -85,11 +85,11 @@ struct NewChangeRequestView: View {
                     }
                     Picker(required: "Request owner", selection: $model.selectedOwnerId) {
                         Text("Select…").tag(String?.none)
-                        ForEach(model.users) { user in
+                        ForEach(model.requestOwnerChoices) { user in
                             Text(user.name).tag(String?.some(user.id))
                         }
                     }
-                    AssigneePicker(selection: $model.selectedAssigneeId, users: model.users)
+                    AssigneePicker(selection: $model.selectedAssigneeId, users: model.assigneeChoices)
                 }
 
                 // Hidden for now (NewChangeRequestViewModel.templatesEnabled).
@@ -224,13 +224,8 @@ private struct StageOwnerRow: View {
     @ObservedObject var model: NewChangeRequestViewModel
     let stage: DraftStage
 
-    /// The owner choices, keeping one already picked from another team so it still shows.
-    private var choices: [StageOwnerChoice] {
-        let choices = model.ownerChoices
-        guard let id = stage.ownerId, !choices.contains(where: { $0.id == id }),
-              let name = model.ownerName(for: stage) else { return choices }
-        return [StageOwnerChoice(id: id, name: name)] + choices
-    }
+    /// The owner choices, keeping one already picked so it still shows.
+    private var choices: [StageOwnerChoice] { model.ownerChoices(for: stage) }
 
     // The stage on the left and a plain menu picker on the right, which shows the chosen
     // owner everywhere: a Menu with a custom label shows only its first line on a Mac.

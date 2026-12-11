@@ -380,9 +380,11 @@ final class ChangeRequestDetailViewModel: ObservableObject {
         let name: String?
     }
 
-    /// The people Assign and the hand-off offer. A failure is thrown for the sheet to show.
+    /// The people Assign and the hand-off offer: active users, keeping the current
+    /// assignee (the picker's starting choice) even if inactive. A failure is thrown for
+    /// the sheet to show.
     func assignableUsers() async throws -> [UserOption] {
-        try await usersSource()
+        try await usersSource().pickable(keeping: [changeRequest?.assignedToUserId])
     }
 
     /// Only the assignee changes, as Edit sends it (null unassigns), then the request is
