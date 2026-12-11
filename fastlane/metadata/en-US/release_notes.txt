@@ -1,13 +1,1 @@
-New in this release:
-• Assign a change request to a teammate, and see who it's assigned to on the list and the request
-• Simpler New Request form: just describe the change — the request is named for you, with Type and Priority set to Enhancement and Medium
-• Search by request number (e.g. CR-1030) finds it whatever your filters; active filters show as chips you can clear in one tap
-• Filter requests by any owner or assignee
-• Share a link to a change request
-• Switch between Assistant and Requests from the bar at the bottom (iPhone)
-• New sidebar rail on iPad, with Requests right after Assistant
-• SAP ABAP Trial sessions under Requests
-• Tap anywhere outside the message box to hide the keyboard
-• Request Templates have been removed for now
-
-Plus bug fixes and performance improvements.
+This release includes bug fixes and performance improvements.
