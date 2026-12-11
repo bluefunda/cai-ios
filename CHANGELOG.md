@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.36.0](https://github.com/bluefunda/cai-ios/compare/v2.35.1...v2.36.0) (2026-12-11)
+
+
+### Features
+
+* **requests:** assign, approve and hand off, current and next step ([39d175f](https://github.com/bluefunda/cai-ios/commit/39d175f933f20ffa6a794afcc1df8f58c732207e))
+* **requests:** assign, approve and hand off, current and next step ([626f099](https://github.com/bluefunda/cai-ios/commit/626f099a5f77cf34a291b230c404088cad52d4fb))
+
 ## [2.35.1](https://github.com/bluefunda/cai-ios/compare/v2.35.0...v2.35.1) (2026-12-10)
 
 
