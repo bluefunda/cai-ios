@@ -170,6 +170,28 @@ struct RQWorkflow: Decodable, Equatable {
             ?? currentOrder.flatMap { order in steps.first { $0.order == order } }
     }
 
+    /// The steps shown (the web's visibleSteps): the current one and the next (just the
+    /// current when it's the last); none when the request has no current step.
+    var visibleSteps: [RQWorkflowStep] {
+        guard let current = currentStep, let index = steps.firstIndex(of: current) else { return [] }
+        return Array(steps[index..<min(index + 2, steps.count)])
+    }
+
+    /// Above the steps: "Step N of M", or "All steps approved" once past the last.
+    var progressLabel: String {
+        guard let current = currentStep, let index = steps.firstIndex(of: current) else {
+            return "All steps approved"
+        }
+        return "Step \(index + 1) of \(steps.count)"
+    }
+
+    /// The step a hand-off assigns for: the one after `step`, unless `step` merges (its
+    /// approval merges and moves on by itself) or is the last (the web's handOffStep).
+    func handOffStep(after step: RQWorkflowStep) -> RQWorkflowStep? {
+        guard !step.isMergeStep, let index = steps.firstIndex(of: step), index + 1 < steps.count else { return nil }
+        return steps[index + 1]
+    }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         enforced = (try? c.decodeIfPresent(Bool.self, forKey: .enforced)) ?? false
