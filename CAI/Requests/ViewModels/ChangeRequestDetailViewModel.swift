@@ -42,6 +42,8 @@ final class ChangeRequestDetailViewModel: ObservableObject {
     private let crFileService: CRFileServicing
     /// Retry merge and a failed merge's pull request errors; nil leaves both out.
     private let githubService: GitHubServicing?
+    /// The workspace's people, for Assign and the approval hand-off (the web's getUsers).
+    private let usersSource: () async throws -> [UserOption]
     private let currentUserId: String?
 
     init(
@@ -52,6 +54,7 @@ final class ChangeRequestDetailViewModel: ObservableObject {
         attachmentService: AttachmentServicing,
         crFileService: CRFileServicing,
         githubService: GitHubServicing? = nil,
+        users: @escaping () async throws -> [UserOption] = { [] },
         currentUserId: String?
     ) {
         self.changeRequestId = changeRequestId
@@ -61,6 +64,7 @@ final class ChangeRequestDetailViewModel: ObservableObject {
         self.attachmentService = attachmentService
         self.crFileService = crFileService
         self.githubService = githubService
+        self.usersSource = users
         self.currentUserId = currentUserId
     }
 
@@ -337,7 +341,11 @@ final class ChangeRequestDetailViewModel: ObservableObject {
     /// Approve or reject the current step. On a refusal that means the step moved on,
     /// the workflow is reloaded so the screen shows the server's view. Returns the error
     /// message to show, or nil on success.
-    func decide(_ decision: WorkflowDecision, on step: RQWorkflowStep, comment: String) async -> String? {
+    /// `handTo` (Approve & hand off): once the approval is in, the request is assigned to
+    /// that person (nil id: unassigned) when they aren't the assignee already, as the
+    /// web's decide does. A failed assignment keeps the approval and says so in `error`.
+    func decide(_ decision: WorkflowDecision, on step: RQWorkflowStep, comment: String,
+                handTo: HandOff? = nil) async -> String? {
         isDeciding = true
         defer { isDeciding = false }
         do {
@@ -349,11 +357,55 @@ final class ChangeRequestDetailViewModel: ObservableObject {
             return WorkflowDecisionError.message(for: error)
         }
         savedChanges += 1
+        if let handTo, let change = AssigneeChange.from(changeRequest?.assignedToUserId, to: handTo.assigneeId) {
+            do {
+                try await changeRequestService.update(assignPayload(change))
+            } catch {
+                let who = handTo.assigneeId == nil ? "unassign the request" : "assign \(handTo.name ?? "the next step")"
+                self.error = "Approved, but couldn’t \(who): \(error.localizedDescription)"
+            }
+        }
         await loadWorkflow()
         if let refreshed = try? await changeRequestService.changeRequest(id: changeRequestId) {
             changeRequest = refreshed
         }
         return nil
+    }
+
+    // MARK: - Assign
+
+    /// Who the next step is handed to on approval: a user id, or nil for unassigned.
+    struct HandOff: Equatable {
+        let assigneeId: String?
+        let name: String?
+    }
+
+    /// The people Assign and the hand-off offer. A failure is thrown for the sheet to show.
+    func assignableUsers() async throws -> [UserOption] {
+        try await usersSource()
+    }
+
+    /// Only the assignee changes, as Edit sends it (null unassigns), then the request is
+    /// read again. Returns why it failed, or nil once saved (or when nothing changed).
+    func assign(_ assigneeId: String?) async -> String? {
+        guard let change = AssigneeChange.from(changeRequest?.assignedToUserId, to: assigneeId) else { return nil }
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            try await changeRequestService.update(assignPayload(change))
+        } catch {
+            return error.localizedDescription.isBlank ? "Couldn’t assign the request." : error.localizedDescription
+        }
+        savedChanges += 1
+        if let refreshed = try? await changeRequestService.changeRequest(id: changeRequestId) {
+            changeRequest = refreshed
+        }
+        return nil
+    }
+
+    private func assignPayload(_ change: AssigneeChange) -> ChangeRequestUpdatePayload {
+        ChangeRequestUpdatePayload(id: changeRequestId, createdBy: currentUserId ?? "", updatedBy: currentUserId ?? "",
+                                   assignedTo: change)
     }
 
     // MARK: - GitHub Merge
