@@ -1,2 +1,1 @@
-New in this release:
-• Assign, approve and hand off, current and next step
+This release includes bug fixes and performance improvements.
