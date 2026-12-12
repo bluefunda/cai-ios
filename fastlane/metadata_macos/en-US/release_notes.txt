@@ -1,2 +1,7 @@
 New in this release:
-• Assign, approve and hand off, current and next step
+• Assign a request, or change who it's assigned to, right from the request
+• Approve and hand off: choose who takes the next step as you approve
+• See where a request stands: the current step, what comes next, and "Step N of M"
+• Pickers no longer offer archived projects or inactive people; whatever a request already has stays selected
+
+Plus bug fixes and performance improvements.
