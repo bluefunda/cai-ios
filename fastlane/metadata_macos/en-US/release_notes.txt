@@ -1,2 +1,3 @@
 New in this release:
-• Open the drawer on the first switch to Requests on iPhone
+• Animated mascot in the live thinking row
+• Mascot in the first "Elevating your answer…" row too
