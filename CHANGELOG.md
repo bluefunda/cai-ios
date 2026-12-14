@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.36.2](https://github.com/bluefunda/cai-ios/compare/v2.36.1...v2.36.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* **auth:** don't trap sign-in on an endless spinner ([992242b](https://github.com/bluefunda/cai-ios/commit/992242b26dfc41e5d87cd11bd486ce800aac5ca2))
+
 ## [2.36.1](https://github.com/bluefunda/cai-ios/compare/v2.36.0...v2.36.1) (2026-12-11)
 
 
