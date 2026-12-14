@@ -13,7 +13,6 @@
 		0D776507D6A4ACB3027B0D82 /* InboxStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEB4D3ED9584DF0B0E956B20 /* InboxStore.swift */; };
 		0E394CACCE0A7A32C8832B26 /* MessagesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BD12EF85F1E61778D08E39C /* MessagesView.swift */; };
 		0EBF9F831C7BCDF66CBDFF87 /* SidebarLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CFF5BA0832E438E092ABEB6 /* SidebarLayoutTests.swift */; };
-		A7D1E2F3B4C5D6E7F8091A2E /* RequestsDrawerIntroTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7D1E2F3B4C5D6E7F8091A2D /* RequestsDrawerIntroTests.swift */; };
 		0F39E987AB185A7D67292A1D /* ST22PromptBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C28B5B3AA1A956C85653B8 /* ST22PromptBuilder.swift */; };
 		11EAAC6C49361C7412AA99B2 /* TeamService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CA02140F835264D31B17770 /* TeamService.swift */; };
 		1348457AC405F66A2730AA8D /* MacComposerTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA47CE39743E5C5F2735C8D6 /* MacComposerTextView.swift */; };
@@ -114,7 +113,6 @@
 		970C9E9EB5920E0ECD27B356 /* TipTopic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0189A1A949EBA734CACB73C3 /* TipTopic.swift */; };
 		97EB1625B38D58E56F0AC278 /* ScreenshotFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76EA037805BB647C0BE35070 /* ScreenshotFixtures.swift */; };
 		98619822BBB3B49E4F6120D5 /* SpaceTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF238B2BFB2CB4A55370BB6A /* SpaceTabBar.swift */; };
-		A7D1E2F3B4C5D6E7F8091A2C /* RequestsDrawerIntro.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7D1E2F3B4C5D6E7F8091A2B /* RequestsDrawerIntro.swift */; };
 		98643E424A55C5E84B9C1B27 /* RequestsViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACB70B32714733995110FC29 /* RequestsViewModelTests.swift */; };
 		99B0233274CB349DC07EFB08 /* GitReposView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6804A2A41C1D590AE0B0CB09 /* GitReposView.swift */; };
 		9C273ABFAA26FD516CACD3E7 /* ShellNavigationControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = E59B9297F84D0603E6F008E6 /* ShellNavigationControl.swift */; };
@@ -139,6 +137,8 @@
 		A280947ACA9B3FE4A91F9FA9 /* ChangeRequestFilterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D98348A059EA7075C85E9E1 /* ChangeRequestFilterSheet.swift */; };
 		A3783BB51B1E475BF9A0666C /* RequestsSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EDF4767ADE4841F4BB8A87B /* RequestsSettingsSection.swift */; };
 		A44A9A13E45DC61CD42C68CB /* AuthTokenRefreshTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DD25B2EDDEE6F061535B8E3 /* AuthTokenRefreshTests.swift */; };
+		A7D1E2F3B4C5D6E7F8091A2C /* RequestsDrawerIntro.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7D1E2F3B4C5D6E7F8091A2B /* RequestsDrawerIntro.swift */; };
+		A7D1E2F3B4C5D6E7F8091A2E /* RequestsDrawerIntroTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7D1E2F3B4C5D6E7F8091A2D /* RequestsDrawerIntroTests.swift */; };
 		A7E6A257B4249C897F24D4A7 /* RequestsState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29A6908036D2BECC185AF3F2 /* RequestsState.swift */; };
 		A7FA49D39C0407267E677A83 /* A4HSessionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54CA4715CE501E05C99BC235 /* A4HSessionView.swift */; };
 		A8CAB56B5456786C7EDDECC5 /* TipSelector.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5B2BD1A9A947CD5AC2DA468 /* TipSelector.swift */; };
@@ -320,7 +320,6 @@
 		3A91D4D25D1BD08DF104D500 /* WorkspaceStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkspaceStore.swift; sourceTree = "<group>"; };
 		3C66F3A43D9B75AA1B0B8775 /* ReleaseService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReleaseService.swift; sourceTree = "<group>"; };
 		3CFF5BA0832E438E092ABEB6 /* SidebarLayoutTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SidebarLayoutTests.swift; sourceTree = "<group>"; };
-		A7D1E2F3B4C5D6E7F8091A2D /* RequestsDrawerIntroTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RequestsDrawerIntroTests.swift; sourceTree = "<group>"; };
 		3D98348A059EA7075C85E9E1 /* ChangeRequestFilterSheet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChangeRequestFilterSheet.swift; sourceTree = "<group>"; };
 		3F2AE28C959B7DB66910ACE7 /* ChangeRequestListViewModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChangeRequestListViewModelTests.swift; sourceTree = "<group>"; };
 		439C8A7B6C80C23E44DA7337 /* ProfileViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProfileViewModel.swift; sourceTree = "<group>"; };
@@ -414,6 +413,8 @@
 		A688C3489F52A493A745B181 /* InterestProfileTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InterestProfileTests.swift; sourceTree = "<group>"; };
 		A7693367568C63D1452ECF38 /* ChatManagerFileTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChatManagerFileTests.swift; sourceTree = "<group>"; };
 		A7C28B5B3AA1A956C85653B8 /* ST22PromptBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ST22PromptBuilder.swift; sourceTree = "<group>"; };
+		A7D1E2F3B4C5D6E7F8091A2B /* RequestsDrawerIntro.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RequestsDrawerIntro.swift; sourceTree = "<group>"; };
+		A7D1E2F3B4C5D6E7F8091A2D /* RequestsDrawerIntroTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RequestsDrawerIntroTests.swift; sourceTree = "<group>"; };
 		A8FC57828D92A7EACAF7BF79 /* ListScreenHeader.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ListScreenHeader.swift; sourceTree = "<group>"; };
 		AA41086981D478C1F529910E /* RQMessages.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RQMessages.swift; sourceTree = "<group>"; };
 		ACB70B32714733995110FC29 /* RequestsViewModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RequestsViewModelTests.swift; sourceTree = "<group>"; };
@@ -456,7 +457,6 @@
 		DA660F0F43CC6D7B7B582D58 /* RequestsSidebarModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RequestsSidebarModelTests.swift; sourceTree = "<group>"; };
 		DEF1FA00FF5C760D603E7914 /* EditChangeRequestView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EditChangeRequestView.swift; sourceTree = "<group>"; };
 		DF238B2BFB2CB4A55370BB6A /* SpaceTabBar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SpaceTabBar.swift; sourceTree = "<group>"; };
-		A7D1E2F3B4C5D6E7F8091A2B /* RequestsDrawerIntro.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RequestsDrawerIntro.swift; sourceTree = "<group>"; };
 		DS000001201BCDEF /* BFColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BFColors.swift; sourceTree = "<group>"; };
 		DS000002201BCDEF /* BFTypography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BFTypography.swift; sourceTree = "<group>"; };
 		DS000003201BCDEF /* BFSpacing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BFSpacing.swift; sourceTree = "<group>"; };
@@ -1517,7 +1517,7 @@
 				CODE_SIGN_ENTITLEMENTS = CAI/CAI.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "CAI/CAI-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 339;
+				CURRENT_PROJECT_VERSION = 343;
 				DEVELOPMENT_TEAM = UR7HWT72SR;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_FILE_ACCESS_DOWNLOADS_FOLDER = readonly;
@@ -1549,7 +1549,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.36.2;
+				MARKETING_VERSION = 2.37.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bluefunda.ai;
 				PRODUCT_MODULE_NAME = CAI;
 				PRODUCT_NAME = "BlueFunda AI";
@@ -1569,7 +1569,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "CAI/CAI-macOS.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 339;
+				CURRENT_PROJECT_VERSION = 343;
 				DEVELOPMENT_TEAM = UR7HWT72SR;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_FILE_ACCESS_DOWNLOADS_FOLDER = readonly;
@@ -1601,7 +1601,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.36.2;
+				MARKETING_VERSION = 2.37.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bluefunda.ai;
 				PRODUCT_MODULE_NAME = CAI;
 				PRODUCT_NAME = "BlueFunda AI";
@@ -1619,10 +1619,10 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 339;
+				CURRENT_PROJECT_VERSION = 343;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 2.36.2;
+				MARKETING_VERSION = 2.37.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bluefunda.ai.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -1637,10 +1637,10 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 339;
+				CURRENT_PROJECT_VERSION = 343;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 2.36.2;
+				MARKETING_VERSION = 2.37.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bluefunda.ai.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
