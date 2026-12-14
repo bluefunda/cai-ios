@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.37.0](https://github.com/bluefunda/cai-ios/compare/v2.36.2...v2.37.0) (2026-12-14)
+
+
+### Features
+
+* **requests:** open the drawer on the first switch to Requests on iPhone ([3854c5e](https://github.com/bluefunda/cai-ios/commit/3854c5ee6200f9be8dba5a0aa050a37bd58387ea))
+
 ## [2.36.2](https://github.com/bluefunda/cai-ios/compare/v2.36.1...v2.36.2) (2026-12-14)
 
 
