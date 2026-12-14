@@ -83,6 +83,8 @@ struct AppShell: View {
     @StateObject private var requestsState = RequestsState()
     /// Chats started from, or turned into, change requests (P8).
     @State private var requestChatLinks = RequestChatLinks()
+    /// iPhone: opens the drawer on the first switch to Requests, once per user.
+    @State private var drawerIntro = RequestsDrawerIntro()
 
     enum AppSheet: String, Identifiable {
         case settings, subscription
@@ -123,6 +125,7 @@ struct AppShell: View {
                 currentUserId: authManager.currentUser?.id
             )
             requestChatLinks.setUser(authManager.currentUser?.id)
+            drawerIntro.setUser(authManager.currentUser?.id)
         }
         // Going anywhere else (Ask AI, a push, a shortcut) leaves the inbox.
         .onChange(of: workspace.currentDestination) { _, _ in showsInbox = false }
@@ -203,7 +206,9 @@ struct AppShell: View {
             onOpenURL: { safariURL = $0 },
             onManageSystems: { showSystems = true },
             showsInbox: inboxShown,
-            onOpenInboxItem: openInboxItem
+            onOpenInboxItem: openInboxItem,
+            introHint: presentation.isDrawer && drawerIntro.isAutoOpened && workspace.activeSpace == .requests
+                ? RequestsDrawerIntro.hint(for: workspace.availableRequestsDestinations) : nil
         )
     }
 
@@ -328,7 +333,8 @@ struct AppShell: View {
                     InboxListView(onOpen: openInboxItem)
                 } else {
                     topBar
-                    content(navigationControl: .drawer(isOpen: $sidebarOpen))
+                    content(navigationControl: .drawer(
+                        isOpen: $sidebarOpen, showsDot: drawerIntro.showsDot && workspace.activeSpace == .requests))
                 }
             }
             // Assistant / Requests below the chat input, like ChatGPT and Claude (cai-ios#508).
@@ -354,6 +360,7 @@ struct AppShell: View {
         .animation(.default, value: sidebarOpen)
         .trackingKeyboard($keyboardVisible)
         .onChange(of: sidebarOpen) { _, open in
+            drawerIntro.drawerChanged(isOpen: open, inRequests: workspace.activeSpace == .requests)
             if open {
                 UIApplication.shared.sendAction(
                     #selector(UIResponder.resignFirstResponder),
@@ -387,6 +394,7 @@ struct AppShell: View {
                     withAnimation(reduceMotion ? nil : .easeInOut(duration: BFMotion.normal)) {
                         workspace.activeSpace = space
                     }
+                    if space == .requests { drawerIntro.autoOpenIfNeeded($sidebarOpen) }
                 }
             }
             .transition(.move(edge: .bottom).combined(with: .opacity))

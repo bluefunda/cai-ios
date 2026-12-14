@@ -12,7 +12,8 @@ import SwiftUI
 
 enum ShellNavigationControl {
     case none
-    case drawer(isOpen: Binding<Bool>)
+    /// `showsDot`: the Requests drawer intro's reminder dot on ☰ (RequestsDrawerIntro).
+    case drawer(isOpen: Binding<Bool>, showsDot: Bool = false)
     case sidebarToggle(columnVisibility: Binding<NavigationSplitViewVisibility>)
 }
 
@@ -23,10 +24,10 @@ extension View {
         switch control {
         case .none:
             self
-        case .drawer(let isOpen):
+        case .drawer(let isOpen, let showsDot):
             toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    HamburgerButton(sidebarOpen: isOpen)
+                    HamburgerButton(sidebarOpen: isOpen, showsDot: showsDot)
                 }
             }
         case .sidebarToggle(let columnVisibility):
