@@ -185,9 +185,11 @@ struct ChatRequest {
 enum ChatEvent {
     case streamStart(chatId: String, sessionId: String)
     case chunk(content: String, chunkId: Int, totalLength: Int)
-    case streamEnd(totalChunks: Int, fullContent: String, stopped: Bool)
+    /// `mood`: how the answer ended (cai-llm-router stream_end "mood"), nil when not sent.
+    case streamEnd(totalChunks: Int, fullContent: String, stopped: Bool, mood: String? = nil)
     case heartbeat(sessionId: String, chunks: Int, contentLength: Int)
-    case error(message: String, details: String?)
+    /// `mood`: the mascot's face for a failed turn — always "sad" from the BFF stream.
+    case error(message: String, details: String?, mood: String? = nil)
     case rateLimited(period: String, resetLabel: String)
     /// Real-time status of a backend tool-use step (bluefunda/cai-ios#310),
     /// e.g. "Searching the knowledge base…" — only emitted when the backend
@@ -301,6 +303,15 @@ extension Array where Element == MessageStep {
     /// Marks every step finished, so none keeps a spinner once thinking has ended.
     mutating func finishAll() {
         for index in indices { self[index].isActive = false }
+    }
+}
+
+extension ChatMessage {
+    /// Still thinking: streaming, and no answer token yet (`ChatManager` freezes
+    /// `thinkingDurationSeconds` at the first one). Only then is the thinking row live — with
+    /// its mascot; it never shows while the answer streams, nor once done.
+    func isThinking(whileStreaming isStreaming: Bool) -> Bool {
+        isStreaming && thinkingDurationSeconds == nil
     }
 }
 

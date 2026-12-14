@@ -124,6 +124,9 @@ enum LiveRow {
     static let spacing: CGFloat = 8
     /// The dots (3 × 6pt + 2 × 4pt) plus `spacing`: a box under a live row starts under its text.
     static let indent: CGFloat = 26 + spacing
+    /// The mascot leading the thinking card's live row, and the indent of the box under it.
+    static let mascotHeight: CGFloat = 32
+    static let mascotIndent: CGFloat = MascotView.width(forHeight: mascotHeight) + spacing
     /// A step box stops here on a wide window (iPad, Mac) — about 90 characters of its text, so
     /// it reads as a note rather than a banner. Narrower columns use their full width.
     static let boxMaxWidth: CGFloat = 680

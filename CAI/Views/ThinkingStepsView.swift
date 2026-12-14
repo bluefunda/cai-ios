@@ -35,8 +35,9 @@ struct ThinkingStepsView: View {
         elapsedSeconds.map { "Thought for \($0)s" } ?? "Thought"
     }
 
-    /// While live, claude.ai's row: dots, the latest thought on one line (the full thoughts are in
-    /// the box) and a timer. Once done, the last thought.
+    /// While live, claude.ai's row: the mascot (its face following the steps' mood), the latest
+    /// thought on one line (the full thoughts are in the box) and a timer. Once done, the last
+    /// thought — the mascot goes as the answer starts.
     private func headerRow() -> some View {
         Button {
             // Instant, not animated: this view lives in a List row, and an animated height change
@@ -44,7 +45,7 @@ struct ThinkingStepsView: View {
             isExpanded.toggle()
         } label: {
             HStack(alignment: .center, spacing: LiveRow.spacing) {
-                if isActive { StillWorkingDots() }
+                if isActive { MascotView(mood: MascotMood.current(in: steps), height: LiveRow.mascotHeight) }
                 Group {
                     if isActive {
                         TypingText(text: latestSentence ?? "Thinking…")
@@ -85,8 +86,8 @@ struct ThinkingStepsView: View {
                     RoundedRectangle(cornerRadius: BFRadius.xl, style: .continuous)
                         .strokeBorder(Color(uiColor: .separator), lineWidth: 1)
                 )
-                // While live, the box starts under the thought, not the dots.
-                .padding(.leading, isActive ? LiveRow.indent : 0)
+                // While live, the box starts under the thought, not the mascot.
+                .padding(.leading, isActive ? LiveRow.mascotIndent : 0)
             }
         }
         // Full width, leading: while no answer text exists yet, nothing else in the reply spans

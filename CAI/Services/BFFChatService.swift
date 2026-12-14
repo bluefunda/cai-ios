@@ -305,7 +305,8 @@ final class BFFChatService: ChatServiceProtocol {
             let totalChunks = json["total_chunks"] as? Int ?? json["totalChunks"] as? Int ?? 0
             let fullContent = json["full_content"] as? String ?? json["fullContent"] as? String ?? ""
             let stopped = json["stopped"] as? Bool ?? (type == "stream_stopped")
-            return .streamEnd(totalChunks: totalChunks, fullContent: fullContent, stopped: stopped)
+            return .streamEnd(totalChunks: totalChunks, fullContent: fullContent, stopped: stopped,
+                              mood: json["mood"] as? String)
 
         case "stream_heartbeat":
             let sessionId = json["session_id"] as? String ?? json["sessionId"] as? String ?? ""
@@ -316,7 +317,8 @@ final class BFFChatService: ChatServiceProtocol {
         case "stream_error", "error":
             let message = json["message"] as? String ?? json["error"] as? String ?? "Unknown error"
             let details = json["details"] as? String
-            return .error(message: message, details: details)
+            // cai-llm-router always sends "sad" on an error; older routers send none.
+            return .error(message: message, details: details, mood: json["mood"] as? String ?? "sad")
 
         case "rate_limited":
             let period = json["period"] as? String ?? "weekly"

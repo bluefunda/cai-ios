@@ -698,7 +698,7 @@ final class ChatManager: ObservableObject {
                         )
                         updateLastMessage(interimMessage, in: conversation.id)
 
-                    case .streamEnd(_, let full, _):
+                    case .streamEnd(_, let full, _, _):
                         if !full.isEmpty {
                             finalContent = full
                         }
@@ -748,7 +748,7 @@ final class ChatManager: ObservableObject {
                     case .heartbeat:
                         break
 
-                    case .error(let message, _):
+                    case .error(let message, _, _):
                         // Remove the empty assistant placeholder — the alert already
                         // communicates the failure, and leaving it behind produced a
                         // permanently empty response bubble (no spinner, since isStreaming
