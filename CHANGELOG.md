@@ -1,5 +1,257 @@
 # Changelog
 
+## [2.36.1](https://github.com/bluefunda/cai-ios/compare/v2.36.0...v2.36.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **requests:** hide archived projects and inactive people in pickers ([2173b62](https://github.com/bluefunda/cai-ios/commit/2173b62fe438a3a7eaad0c2d4158340e9e0c1b23))
+* **requests:** hide archived projects and inactive people in pickers ([b4aaed3](https://github.com/bluefunda/cai-ios/commit/b4aaed380585da90a9a128815a24ea6157b22615))
+
+## [2.36.0](https://github.com/bluefunda/cai-ios/compare/v2.35.1...v2.36.0) (2026-12-11)
+
+
+### Features
+
+* **requests:** assign, approve and hand off, current and next step ([39d175f](https://github.com/bluefunda/cai-ios/commit/39d175f933f20ffa6a794afcc1df8f58c732207e))
+* **requests:** assign, approve and hand off, current and next step ([626f099](https://github.com/bluefunda/cai-ios/commit/626f099a5f77cf34a291b230c404088cad52d4fb))
+
+## [2.35.1](https://github.com/bluefunda/cai-ios/compare/v2.35.0...v2.35.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **chat:** answers without a card; real tables on Mac and iPad ([93d21ff](https://github.com/bluefunda/cai-ios/commit/93d21ffd2ea895de70fe7e4e805176a93ee40a4b))
+
+## [2.35.0](https://github.com/bluefunda/cai-ios/compare/v2.34.0...v2.35.0) (2026-12-10)
+
+
+### Features
+
+* **requests:** templates with a merge step, PR linking and merge statuses ([08c323b](https://github.com/bluefunda/cai-ios/commit/08c323b029ce94669cd6e1e95b67eb35da4cae20))
+* **requests:** templates with a merge step, PR linking and merge statuses ([d583ff6](https://github.com/bluefunda/cai-ios/commit/d583ff69403545977255da9f1b342174c1859015))
+
+## [2.34.0](https://github.com/bluefunda/cai-ios/compare/v2.33.0...v2.34.0) (2026-12-05)
+
+
+### Features
+
+* **shell:** Requests second on the iPad / Mac rail, after Assistant ([50d3341](https://github.com/bluefunda/cai-ios/commit/50d33410005420065b70e56fa9e9be2cb482a6e8))
+* **shell:** Requests second on the iPad / Mac rail, after Assistant ([5408b8b](https://github.com/bluefunda/cai-ios/commit/5408b8bdf83cee2dbe97c21e3a31f30662e8f994))
+
+## [2.33.0](https://github.com/bluefunda/cai-ios/compare/v2.32.0...v2.33.0) (2026-12-04)
+
+
+### Features
+
+* **requests:** assignee, simpler create form, search, filters, share; tap outside hides the keyboard ([6320565](https://github.com/bluefunda/cai-ios/commit/6320565ca661add61e046d16fcadfff92c2fbb65))
+* **requests:** assignee, simpler create form, search, filters, share; tap outside hides the keyboard ([ad8f53c](https://github.com/bluefunda/cai-ios/commit/ad8f53cb51f89398395f365ec81a5307ec5d8bdc))
+* **requests:** hide Request Templates everywhere ([37bbda8](https://github.com/bluefunda/cai-ios/commit/37bbda8220774cabc955e8ba286e9c22dc3b088d))
+
+## [2.32.0](https://github.com/bluefunda/cai-ios/compare/v2.31.0...v2.32.0) (2026-12-04)
+
+
+### Features
+
+* **agents:** show BlueFunda KB as Included for trm members with a bluefunda.com email ([#476](https://github.com/bluefunda/cai-ios/issues/476)) ([8f98e68](https://github.com/bluefunda/cai-ios/commit/8f98e682c07cbb82929c01a4bdf76d227bb4abe5))
+* **ios:** Assistant / Requests bottom bar on iPhone, below the chat input ([#509](https://github.com/bluefunda/cai-ios/issues/509)) ([39e6cd2](https://github.com/bluefunda/cai-ios/commit/39e6cd27bec65168d5fb9a8b42c350371c57f951))
+* **ios:** feature rail + context list navigation on iPad and Mac ([#511](https://github.com/bluefunda/cai-ios/issues/511)) ([0883ca6](https://github.com/bluefunda/cai-ios/commit/0883ca6624e78cc8d92409a0689499035e8dceff))
+* **requests:** SAP ABAP Trial (A4H) session under Requests ([#506](https://github.com/bluefunda/cai-ios/issues/506)) ([d6c3ce6](https://github.com/bluefunda/cai-ios/commit/d6c3ce64f9285fb11d0f50d349644e4603f4e5bd))
+
+
+### Bug Fixes
+
+* **ios:** remove the duplicate MCPServer.isKB that broke the build on main ([#513](https://github.com/bluefunda/cai-ios/issues/513)) ([63ccdb0](https://github.com/bluefunda/cai-ios/commit/63ccdb0a59d38eba1fcb1ec82ad0a32fba732f1a))
+
+## [2.31.0](https://github.com/bluefunda/cai-ios/compare/v2.30.0...v2.31.0) (2026-11-27)
+
+
+### Features
+
+* **projects:** archive and unarchive a project ([9122646](https://github.com/bluefunda/cai-ios/commit/912264687734c2bd07e946227fbd748187870af2))
+* **projects:** archive and unarchive a project ([7f15cff](https://github.com/bluefunda/cai-ios/commit/7f15cff4b8f18bfd6ad1898f850f98eb87d19db3))
+
+## [2.30.0](https://github.com/bluefunda/cai-ios/compare/v2.29.0...v2.30.0) (2026-11-27)
+
+
+### Features
+
+* **agents:** BlueFunda KB is included, not Connect ([4310a40](https://github.com/bluefunda/cai-ios/commit/4310a406804c0d6cb73708654a2d622e772b137f))
+* **agents:** BlueFunda KB is included, not Connect ([fae986b](https://github.com/bluefunda/cai-ios/commit/fae986b2b6948223ec4742ee052c740cf9274127))
+
+## [2.29.0](https://github.com/bluefunda/cai-ios/compare/v2.28.1...v2.29.0) (2026-11-26)
+
+
+### Features
+
+* **settings:** profile photo in the Account card, Notifications tab with Save ([b34a60f](https://github.com/bluefunda/cai-ios/commit/b34a60f96bb365f9bc543f5e0cc340e5a1db6d38))
+* **settings:** profile photo in the Account card, Notifications tab with Save ([22abbb1](https://github.com/bluefunda/cai-ios/commit/22abbb1bf12d8408c6a844de3b9ba1fa7ed59779))
+
+## [2.28.1](https://github.com/bluefunda/cai-ios/compare/v2.28.0...v2.28.1) (2026-11-25)
+
+
+### Bug Fixes
+
+* **push:** give Firebase the APNs token type explicitly ([f259cd0](https://github.com/bluefunda/cai-ios/commit/f259cd0403c17be01a7199469313be0a98185ac0))
+* **push:** Mac counts as present only when frontmost and in use ([14a4d56](https://github.com/bluefunda/cai-ios/commit/14a4d56994381b5358a26dd344c928f47d0e28d1))
+* **push:** Mac counts as present only when frontmost and in use ([3b63480](https://github.com/bluefunda/cai-ios/commit/3b63480dc4c992e0562bc7eba92bbd1a03f9b04a))
+
+## [2.28.0](https://github.com/bluefunda/cai-ios/compare/v2.27.0...v2.28.0) (2026-11-24)
+
+
+### Features
+
+* **push:** read on one device, cleared on the others; presence from the app ([9570197](https://github.com/bluefunda/cai-ios/commit/9570197c011c1d4f261201571a8ac4a104420ff7))
+* **push:** read on one device, cleared on the others; presence from the app ([031ab9b](https://github.com/bluefunda/cai-ios/commit/031ab9b0317adaea36de78719012527ec67589e3))
+
+## [2.27.0](https://github.com/bluefunda/cai-ios/compare/v2.26.0...v2.27.0) (2026-11-24)
+
+
+### Features
+
+* **shell:** notifications bell in the Assistant space too ([e89f754](https://github.com/bluefunda/cai-ios/commit/e89f7543170f29d47862df1dcd3d63b0e65cd3b0))
+* **shell:** notifications bell in the Assistant space too ([e667075](https://github.com/bluefunda/cai-ios/commit/e6670754983f6d3c78f4a10260d17a507f28dd17))
+
+## [2.26.0](https://github.com/bluefunda/cai-ios/compare/v2.25.1...v2.26.0) (2026-11-23)
+
+
+### Features
+
+* **push:** push notifications on iPhone, iPad and Mac ([c831f18](https://github.com/bluefunda/cai-ios/commit/c831f18ee700762462468597252137689d0ef470))
+* **push:** push notifications on iPhone, iPad and Mac ([a3d77bb](https://github.com/bluefunda/cai-ios/commit/a3d77bbc510bdadebefa6a566de0e55d5e8ccd22))
+
+## [2.25.1](https://github.com/bluefunda/cai-ios/compare/v2.25.0...v2.25.1) (2026-11-21)
+
+
+### Bug Fixes
+
+* **ci:** don't fail the App Store upload on altool's harmless resume-file error ([d7f9ade](https://github.com/bluefunda/cai-ios/commit/d7f9ade3f7195bfdef98eb66c03886e0da1dd46a))
+* **ci:** don't fail the App Store upload on altool's harmless resume-file error ([46655a1](https://github.com/bluefunda/cai-ios/commit/46655a16f8a13f18e0a95dcd2fcdda2abe736eb1))
+
+## [2.25.0](https://github.com/bluefunda/cai-ios/compare/v2.24.0...v2.25.0) (2026-11-21)
+
+
+### Features
+
+* **requests:** notifications bell, messages, Return to send, edit permission (web parity) ([debc21c](https://github.com/bluefunda/cai-ios/commit/debc21c93ea855918b688e6af547abad062da471))
+* **requests:** notifications bell, messages, Return to send, edit permission (web parity) ([7738386](https://github.com/bluefunda/cai-ios/commit/7738386b0aa647eabfd919b569c9c179e5c2168e))
+* **shell:** keep the iPhone drawer open when switching space ([e4ca2d7](https://github.com/bluefunda/cai-ios/commit/e4ca2d75aed0071fb9a98f3607f642067b03504b))
+
+
+### Bug Fixes
+
+* **messages:** an open conversation stops counting in the Messages badge at once ([4939d23](https://github.com/bluefunda/cai-ios/commit/4939d232b8880b8ddef324e6529dca0d3a914d29))
+
+## [2.24.0](https://github.com/bluefunda/cai-ios/compare/v2.23.0...v2.24.0) (2026-11-19)
+
+
+### Features
+
+* **app-update:** "Update available" banner and "Update required" screen ([acc9e44](https://github.com/bluefunda/cai-ios/commit/acc9e4410b5989d4c1b8782994643cde37666738))
+* **app-update:** "Update available" banner and "Update required" screen ([924b49e](https://github.com/bluefunda/cai-ios/commit/924b49e7b397ad6d6aca2f9d72cd2b4eefa71305))
+
+## [2.23.0](https://github.com/bluefunda/cai-ios/compare/v2.22.0...v2.23.0) (2026-11-19)
+
+
+### Features
+
+* **requests:** web parity: any-org Requests, stage owners on edit, simpler forms ([965effb](https://github.com/bluefunda/cai-ios/commit/965effb0af188dfd46105b9718e9ea613421d9e7))
+* **requests:** web parity: any-org Requests, stage owners on edit, simpler forms ([8c71d2b](https://github.com/bluefunda/cai-ios/commit/8c71d2bf9ac69d8fd70cfb3ab40891a53d11ca89))
+
+## [2.22.0](https://github.com/bluefunda/cai-ios/compare/v2.21.0...v2.22.0) (2026-11-17)
+
+
+### Features
+
+* **chat:** live row while the assistant works, claude.ai-style ([9e07c3c](https://github.com/bluefunda/cai-ios/commit/9e07c3c76a9003a621920e6368ffbc21e48bccb9))
+* **chat:** live row while the assistant works, claude.ai-style ([b2b5e87](https://github.com/bluefunda/cai-ios/commit/b2b5e879f46a968c915dfcf0fdc9952d7017d505))
+
+## [2.21.0](https://github.com/bluefunda/cai-ios/compare/v2.20.0...v2.21.0) (2026-11-17)
+
+
+### Features
+
+* **requests:** connect your own GitHub on the Git page; Reset clears every filter ([b51b452](https://github.com/bluefunda/cai-ios/commit/b51b4523cb2b826f93584db05bce60df3c42fbca))
+* **requests:** templates for everyone; drop QA deploy and the ticket link ([37de8b1](https://github.com/bluefunda/cai-ios/commit/37de8b1dfa6973644653ff3e7002a48f710642c0))
+* **requests:** templates for everyone; drop QA deploy and the ticket link ([1d62bab](https://github.com/bluefunda/cai-ios/commit/1d62bab2a8b1dc86f7eef73260910d6491d7f1b8))
+* **requests:** your own GitHub, Reset clears every filter; hide Code ([c6ed044](https://github.com/bluefunda/cai-ios/commit/c6ed044ba9328aceb55e5eb04a45a89c14d119b5))
+* **shell:** hide Code from the sidebar for now ([93a325a](https://github.com/bluefunda/cai-ios/commit/93a325abf75971081a11e3ffef94528f5c923084))
+
+## [2.20.0](https://github.com/bluefunda/cai-ios/compare/v2.19.1...v2.20.0) (2026-11-14)
+
+
+### Features
+
+* Requests parity with cai web 1.38-1.39 and per-user Apollo.io connect ([a97e63b](https://github.com/bluefunda/cai-ios/commit/a97e63b7a220d4b700ecfbaf9b41c41d5e25ce83))
+* Requests parity with cai web 1.38–1.39 and per-user Apollo.io connect ([2768204](https://github.com/bluefunda/cai-ios/commit/276820418d3a300277883709db7211df199eae15))
+* **requests:** Cancel on New request offers Save as draft ([a8ce543](https://github.com/bluefunda/cai-ios/commit/a8ce543fe74f75348443be82098f0b75de5fe929))
+
+
+### Bug Fixes
+
+* **requests:** a refused stage move keeps the board move, with a note ([0aea746](https://github.com/bluefunda/cai-ios/commit/0aea7464f9960e6eb8cd0ed8380b0a20d1e501a8))
+
+## [2.19.1](https://github.com/bluefunda/cai-ios/compare/v2.19.0...v2.19.1) (2026-11-12)
+
+
+### Bug Fixes
+
+* **chat:** Take Photo no longer crashes when the keyboard is up ([8f85a87](https://github.com/bluefunda/cai-ios/commit/8f85a8750edbac99359208757da4d85ef42fdf1b))
+* **chat:** Take Photo no longer crashes when the keyboard is up ([611e4b8](https://github.com/bluefunda/cai-ios/commit/611e4b8b0a867d38c20f639a9ce8aee208bce9f7))
+
+## [2.19.0](https://github.com/bluefunda/cai-ios/compare/v2.18.0...v2.19.0) (2026-11-12)
+
+
+### Features
+
+* **requests:** return to the app after connecting GitHub ([bd0fe02](https://github.com/bluefunda/cai-ios/commit/bd0fe026970c7cbcad04197925be973402972196))
+* **requests:** return to the app after connecting GitHub ([1f13341](https://github.com/bluefunda/cai-ios/commit/1f133412f2b0957e714d5eb80ae41c207dc2203b))
+
+## [2.18.0](https://github.com/bluefunda/cai-ios/compare/v2.17.2...v2.18.0) (2026-11-11)
+
+
+### Features
+
+* **requests:** GitHub integration from the BlueRequests web ([244de52](https://github.com/bluefunda/cai-ios/commit/244de52c46053c18f997fc2f5a5bc2188bda0a86))
+* **requests:** GitHub integration from the BlueRequests web ([c72e616](https://github.com/bluefunda/cai-ios/commit/c72e61688d84462d6d906e4886b6a0a25a9668e2))
+
+## [2.17.2](https://github.com/bluefunda/cai-ios/compare/v2.17.1...v2.17.2) (2026-11-10)
+
+
+### Bug Fixes
+
+* Files loads again by sending Access-Token on every request ([4aea9ac](https://github.com/bluefunda/cai-ios/commit/4aea9aceba8429703af38b480a41f934cf5ab506))
+* Files loads again by sending Access-Token on every request ([d9963d8](https://github.com/bluefunda/cai-ios/commit/d9963d8f563447d3636d412ab5314f75eff53bbe))
+
+## [2.17.1](https://github.com/bluefunda/cai-ios/compare/v2.17.0...v2.17.1) (2026-11-06)
+
+
+### Bug Fixes
+
+* a request's Files tab no longer opens empty after an interrupted load ([ce69512](https://github.com/bluefunda/cai-ios/commit/ce695121c7959e243419ba6596825ab265bfdbd3))
+* Files, request uploads and file delete; project delete; new request from the drawer ([57c819e](https://github.com/bluefunda/cai-ios/commit/57c819efd686856d129d9b9a704a6d22e69c1013))
+* Files, request uploads and file delete; project delete; new request from the drawer ([78ac426](https://github.com/bluefunda/cai-ios/commit/78ac426ba49d4af1318bcfaccd3368a8971a9ed7))
+
+## [2.17.0](https://github.com/bluefunda/cai-ios/compare/v2.16.0...v2.17.0) (2026-11-05)
+
+
+### Features
+
+* Bluerequests integration for trm realm ([e904366](https://github.com/bluefunda/cai-ios/commit/e9043664507ff58488475bcd902a9a31874335aa))
+
+
+### Bug Fixes
+
+* SwiftLint errors (file/type length, long lines); board columns share the width ([850878c](https://github.com/bluefunda/cai-ios/commit/850878ce39fec737dd326ebd21ea517e37671f73))
+
+## [2.16.0](https://github.com/bluefunda/cai-ios/compare/v2.15.0...v2.16.0) (2026-11-05)
+
+
+### Features
+
+* **requests:** BlueRequests in cai-ios — spaces sidebar, Requests screens ([2b28ac8](https://github.com/bluefunda/cai-ios/commit/2b28ac847dcc3802335d58d7e13667d2b4d97d50))
+* **requests:** web-parity Messages, request routes, role tabs, admin screens ([5696b53](https://github.com/bluefunda/cai-ios/commit/5696b535b542139d3b1052a913b88dc4cd4543e9))
+
 ## [2.15.0](https://github.com/bluefunda/cai-ios/compare/v2.14.0...v2.15.0) (2026-10-22)
 
 

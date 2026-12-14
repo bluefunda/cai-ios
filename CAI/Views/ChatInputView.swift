@@ -188,6 +188,9 @@ struct ChatInputView: View {
                 // like part of the composer but silently doesn't respond to taps.
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
+                // A tap anywhere in this frame is a tap on the input, not outside it
+                // (KeyboardDismissTapInstaller).
+                .background(KeyboardDismissTapExclusion())
             #endif
 
             HStack(alignment: .center, spacing: 6) {
@@ -212,9 +215,13 @@ struct ChatInputView: View {
                             pendingManageAgents = false
                             showManageAgentsSettings = true
                         }
+                        // On the next run loop turn, not inside onDismiss: Take Photo hides
+                        // the keyboard, and doing that while SwiftUI is still tearing the
+                        // sheet down re-enters its presentation update — a Swift exclusivity
+                        // crash (SheetBridge.preferencesDidChange) whenever the keyboard was up.
                         if let action = pendingAttachAction {
                             pendingAttachAction = nil
-                            action()
+                            DispatchQueue.main.async { action() }
                         }
                     }) {
                         ComposerAttachSheet(

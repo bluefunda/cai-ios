@@ -29,10 +29,12 @@ extension ChatManager {
     /// rather than ids — what the composer's per-chat Connectors toggle lists.
     var connectedMCPServers: [MCPServer] {
         visibleMCPServers.filter { server in
+            if server.isBuiltIn { return true }
             if server.isGitHub { return connectedGitHub }
             if server.isFigma { return connectedFigma }
             if server.isABAPer { return connectedSAP }
             if server.isOData { return odataConnection?.connected == true }
+            if server.isApollo { return connectedOneTapNames.contains(server.name) }
             return locallyConnectedServerIDs.contains(server.id)
         }
     }
@@ -76,6 +78,7 @@ extension ChatManager {
         connectedSAP = false
         sapHost = nil
         odataConnection = nil
+        connectedOneTapNames = []
         locallyConnectedServerIDs = []
     }
 
@@ -104,6 +107,53 @@ extension ChatManager {
         }
     }
 
+    /// Every connector's status again — connections are per user, so one made on
+    /// another device (or the web) since the app was last active shows up on
+    /// return, and new chats send that agent (cai web refreshes on tab focus).
+    func refreshConnectorConnections() async {
+        guard apiService != nil else { return }
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.refreshGitHubConnectionStatus() }
+            group.addTask { await self.refreshFigmaConnectionStatus() }
+            group.addTask { await self.refreshSAPConnectionStatus() }
+            group.addTask { await self.refreshODataConnectionStatus() }
+            group.addTask { await self.refreshOneTapConnectors() }
+        }
+    }
+
+    /// One-tap connectors' status (Apollo.io), same pattern as OData's. A backend
+    /// without them answers 404, which leaves them not connected.
+    func refreshOneTapConnectors() async {
+        guard let api = apiService else { return }
+        do {
+            connectedOneTapNames = Set(try await api.fetchOneTapConnectors().connected)
+        } catch {
+            print("[ChatManager] refreshOneTapConnectors error: \(error)")
+        }
+    }
+
+    /// Connects or disconnects a one-tap connector for this user (cai-bff), then
+    /// turns its tools on or off for the current chat. Throws so the caller can say so.
+    func setOneTapConnector(_ server: MCPServer, connected: Bool) async throws {
+        guard let api = apiService else { return }
+        let status = connected
+            ? try await api.connectOneTapConnector(server.name)
+            : try await api.disconnectOneTapConnector(server.name)
+        connectedOneTapNames = Set(status.connected)
+        if connected {
+            enabledMCPServers.insert(server.id)
+        } else {
+            enabledMCPServers.remove(server.id)
+        }
+    }
+
+    /// The catalog this user may see: BlueFunda KB only for `trm` members with an
+    /// @bluefunda.com email (`MCPServer.isKBAllowed`); every other server as listed.
+    static func listableMCPServers(_ servers: [MCPServer], organizations: [String], email: String) -> [MCPServer] {
+        let kbAllowed = MCPServer.isKBAllowed(organizations: organizations, email: email)
+        return servers.filter { !$0.isKB || kbAllowed }
+    }
+
     func loadMCPServers() async {
         guard let api = apiService else { return }
 
@@ -120,11 +170,14 @@ extension ChatManager {
             // from availableMCPServers, so filtering it out here is the single point that
             // covers both. nil (the field genuinely absent) still means available — only an
             // explicit false excludes.
-            availableMCPServers = all
-                .filter { $0.enabled != false }
-                .map { dto in
+            let currentUser = authManager?.currentUser
+            availableMCPServers = Self.listableMCPServers(
+                all.filter { $0.enabled != false }.map { dto in
                     MCPServer(id: dto.id, name: dto.name, url: dto.resolvedURL, description: dto.description, label: dto.label)
-                }
+                },
+                organizations: currentUser?.organizations ?? [],
+                email: currentUser?.email ?? ""
+            )
             // Seed the active selection from what's connected, but only when
             // nothing has explicitly tracked one yet for this conversation
             // (cold start, or a conversation never visited before) — a user's
@@ -140,5 +193,28 @@ extension ChatManager {
         } catch {
             print("[ChatManager] loadMCPServers error: \(error)")
         }
+    }
+}
+
+// MARK: - Built-in agents
+// In an extension: ChatManager.swift (where MCPServer lives) is at
+// SwiftLint's file_length limit.
+extension MCPServer {
+    /// BlueFunda KB (kb-mcp): searches the BlueFunda knowledge base. Nothing of the
+    /// user's own to connect, so it's built in — "Included" in Settings → Agents and on
+    /// in every new chat (bluefunda/cai#363). Recognised by server name, not label.
+    var isKB: Bool { name == "kb-mcp" }
+
+    /// Built-in agents: always connected for the users they're offered to, and still
+    /// switchable off per chat from the composer.
+    var isBuiltIn: Bool { isKB }
+
+    /// Who may see BlueFunda KB: members of organization `trm` with an @bluefunda.com
+    /// email — the same check kb-mcp makes on every caller's token. cai-mcp-go already
+    /// lists it only for `trm`; this keeps it hidden from anyone kb-mcp would refuse.
+    static func isKBAllowed(organizations: [String], email: String) -> Bool {
+        let inTRM = organizations.contains { $0.lowercased() == "trm" }
+        let isBlueFunda = email.trimmingCharacters(in: .whitespaces).lowercased().hasSuffix("@bluefunda.com")
+        return inTRM && isBlueFunda
     }
 }
