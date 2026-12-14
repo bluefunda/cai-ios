@@ -1,33 +1,13 @@
 import SwiftUI
 
 /// Shown while the assistant's response is streaming and no real signal
-/// (steps/thinking captions) exists yet — six brand arrows arranged in a
-/// ring, each pointing outward like a pinwheel, spinning as one rigid
-/// assembly, alongside a caption that cycles through a small set of branded
-/// phrases. Reads clearly as "in progress" motion without relying on a
-/// fading trail, and the rotating copy keeps longer waits (some agentic
-/// queries genuinely take minutes) from staring back with the same static
-/// line the whole time.
+/// (steps/thinking captions) exists yet: the mascot, idling between thinking and
+/// curious since no mood is known yet, beside a caption that cycles through a
+/// small set of branded phrases, so longer waits (some agentic queries take
+/// minutes) don't stare back with the same static line.
 ///
-/// Reverted from a brief single-word-style experiment ("Weighing…" etc.)
-/// back to these branded phrases per explicit user request.
-///
-/// Driven by `TimelineView(.animation)` rather than `@State` + `withAnimation`
-/// — animating a 0°→360° angle that way silently never moved: SwiftUI's
-/// animation only interpolates between the rendered output at the start and
-/// end state values, and a full sweep starts and ends at the identical
-/// rendered position, so nothing was ever animated. Computing everything
-/// directly from wall-clock time on every frame sidesteps that entirely, and
-/// lets the pinwheel's rotation and the word rotation share one clock.
+/// The caption is timed from when the indicator appeared.
 struct StreamingIndicator: View {
-    // Native artwork aspect ratio (364×190) — see BFArrowMark.
-    private static let aspectRatio: CGFloat = 364 / 190
-    private static let arrowWidth: CGFloat = 5
-    private static let ringRadius: CGFloat = 11
-    private static let ringSize: CGFloat = 30
-    private static let petalCount = 6
-    private static let periodSeconds: Double = 1.6
-
     private static let words = [
         "Elevating your answer…",
         "Reaching the summit…",
@@ -35,16 +15,6 @@ struct StreamingIndicator: View {
         "Almost there…",
     ]
     private static let wordIntervalSeconds: Double = 2.5
-
-    private func petal(index: Int) -> some View {
-        let placementAngle = Double(index) * (360.0 / Double(Self.petalCount))
-        let radians = (placementAngle - 90) * .pi / 180
-        return BFArrowMark()
-            .fill(BFColor.primary)
-            .frame(width: Self.arrowWidth, height: Self.arrowWidth / Self.aspectRatio)
-            .rotationEffect(.degrees(placementAngle))
-            .offset(x: Self.ringRadius * cos(radians), y: Self.ringRadius * sin(radians))
-    }
 
     /// When this indicator appeared (the reply was sent). Phrases are timed from here, not from
     /// the wall clock, so every reply starts on the first phrase.
@@ -58,19 +28,13 @@ struct StreamingIndicator: View {
     }
 
     var body: some View {
-        TimelineView(.animation) { context in
-            let elapsed = context.date.timeIntervalSinceReferenceDate
-            let angle = (elapsed.truncatingRemainder(dividingBy: Self.periodSeconds) / Self.periodSeconds) * 360
+        // The mascot runs its own clock; the caption only needs a tick between phrases.
+        TimelineView(.periodic(from: .now, by: 0.5)) { context in
             let currentWord = word(at: context.date.timeIntervalSince(startedAt))
 
             HStack(spacing: 10) {
-                ZStack {
-                    ForEach(0..<Self.petalCount, id: \.self) { i in
-                        petal(index: i)
-                    }
-                }
-                .frame(width: Self.ringSize, height: Self.ringSize)
-                .rotationEffect(.degrees(angle))
+                // No thinking step yet, so no mood: the mascot idles between thinking and curious.
+                MascotView(mood: nil, height: LiveRow.mascotHeight)
 
                 Text(currentWord)
                     .font(.caption)
