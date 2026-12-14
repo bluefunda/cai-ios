@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.38.0](https://github.com/bluefunda/cai-ios/compare/v2.37.0...v2.38.0) (2026-12-14)
+
+
+### Features
+
+* **chat:** animated mascot in the live thinking row ([86a4100](https://github.com/bluefunda/cai-ios/commit/86a4100cd4e35e9fec26d8e5a92948031647afbb))
+* **chat:** animated mascot in the live thinking row ([094f4fa](https://github.com/bluefunda/cai-ios/commit/094f4fa3005bf9654ed917aaa78fe0815c0bbec0))
+* **chat:** mascot in the first "Elevating your answer…" row too ([0a34136](https://github.com/bluefunda/cai-ios/commit/0a3413658d78254e29faaf5f830700134937af04))
+
 ## [2.37.0](https://github.com/bluefunda/cai-ios/compare/v2.36.2...v2.37.0) (2026-12-14)
 
 
