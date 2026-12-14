@@ -880,7 +880,7 @@ struct MessageView: View {
                 // starts (ChatGPT/claude.ai), instead of staying live until the stream ends.
                 ThinkingStepsView(
                     steps: steps,
-                    isActive: isThisMessageStreaming && message.thinkingDurationSeconds == nil,
+                    isActive: message.isThinking(whileStreaming: isThisMessageStreaming),
                     persistedDurationSeconds: message.thinkingDurationSeconds,
                     startedAt: message.thinkingStartedAt
                 )
