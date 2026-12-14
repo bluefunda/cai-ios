@@ -47,6 +47,8 @@ struct SidebarView: View {
     /// iPad / Mac: the Notifications item is selected, so the inbox is the context list.
     var showsInbox = false
     var onOpenInboxItem: (InboxItem) -> Void = { _ in }
+    /// iPhone: one line above the rows while the Requests drawer intro has it open.
+    var introHint: String?
 
     private let helpURL = URL(string: "https://docs.bluefunda.com/")!
 
@@ -59,6 +61,17 @@ struct SidebarView: View {
             // (P13 motion) reads as one move rather than two.
             VStack(spacing: 0) {
                 if presentation.isDrawer {
+                    if let introHint {
+                        Text(introHint)
+                            .font(BFFont.sidebarMeta)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 10)
+                            .accessibilityIdentifier("sidebar.requestsIntroHint")
+                            .transition(.opacity)
+                    }
                     destinationRows(layout.destinations)
                     BFHairline()
                 }

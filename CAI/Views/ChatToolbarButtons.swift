@@ -2,6 +2,8 @@ import SwiftUI
 
 struct HamburgerButton: View {
     @Binding var sidebarOpen: Bool
+    /// A small dot until the user opens the drawer (see RequestsDrawerIntro).
+    var showsDot = false
     var body: some View {
         Button {
             withAnimation(.spring(duration: 0.25)) { sidebarOpen.toggle() }
@@ -11,7 +13,17 @@ struct HamburgerButton: View {
                 Capsule().frame(width: 22, height: 2)
             }
             .foregroundStyle(BFColor.primary)
+            .overlay(alignment: .topTrailing) {
+                if showsDot {
+                    Circle()
+                        .fill(BFColor.primary)
+                        .frame(width: 7, height: 7)
+                        .offset(x: 5, y: -5)
+                        .accessibilityHidden(true)
+                }
+            }
         }
+        .accessibilityValue(showsDot ? "New" : "")
         .accessibilityIdentifier("hamburgerButton")
         .bfPointerHover()
     }
