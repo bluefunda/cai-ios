@@ -42,4 +42,17 @@ final class LinkifiedTextTests: XCTestCase {
     func testNonHTTPLinksIgnored() {
         XCTAssertTrue(LinkifiedText.links(in: "Mail me at someone@example.com").isEmpty)
     }
+
+    func testCommentLinkFromHTMLIsLinked() throws {
+        let json = Data("""
+        {"comments": [{"comment": "<p>Design: <a href=\\"https://x.com/d\\">https://x.com/d</a>.</p>",
+                       "user": {"name": "Ann"}}]}
+        """.utf8)
+        struct Wrapper: Decodable { let comments: [RQComment] }
+        let comment = try RequestsAPIClient.makeDecoder().decode(Wrapper.self, from: json).comments[0]
+
+        let runs = linkedRuns(comment.plainTextBody)
+        XCTAssertEqual(runs.map(\.text), ["https://x.com/d"])
+        XCTAssertEqual(runs.first?.url, URL(string: "https://x.com/d"))
+    }
 }

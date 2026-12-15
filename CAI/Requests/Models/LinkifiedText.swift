@@ -1,7 +1,7 @@
 import SwiftUI
 
 // MARK: - Linkified Text
-// Turns http(s) URLs in plain user text (a change request's description) into tappable
+// Turns http(s) URLs in plain user text (a change request's description, comments) into tappable
 // links. Everything else stays exactly as typed: no markdown, line breaks kept. Detection
 // is NSDataDetector's, so "(https://x.com/a)." links only https://x.com/a.
 
