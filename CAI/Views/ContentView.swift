@@ -128,7 +128,7 @@ struct AppShell: View {
             drawerIntro.setUser(authManager.currentUser?.id)
         }
         // Going anywhere else (Ask AI, a push, a shortcut) leaves the inbox.
-        .onChange(of: workspace.currentDestination) { _, _ in showsInbox = false }
+        .onChange(of: workspace.currentDestination) { showsInbox = false; requestsState.moved(from: $0, to: $1) }
         // iPad / Mac: the context column only shows for features that have a list to put in it.
         .onAppear { columnVisibility = contextColumnWanted ? .doubleColumn : .detailOnly }
         .onChange(of: contextColumnWanted) { _, wanted in
