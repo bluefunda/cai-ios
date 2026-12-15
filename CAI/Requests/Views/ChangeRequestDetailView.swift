@@ -518,7 +518,7 @@ private struct DetailsTab: View {
                 if let description = changeRequest.description, !description.isBlank {
                     VStack(alignment: .leading, spacing: 6) {
                         RQFieldLabel("Description")
-                        Text(description)
+                        Text(LinkifiedText.attributed(description))
                             .font(RQFont.body)
                             .foregroundStyle(.primary)
                             .textSelection(.enabled)
