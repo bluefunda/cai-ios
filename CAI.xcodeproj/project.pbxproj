@@ -138,6 +138,8 @@
 		A100000B201BCDEF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A100001B201BCDEF /* Assets.xcassets */; };
 		A1F0C0DE0000000000000001 /* LinkifiedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0DE0000000000000002 /* LinkifiedText.swift */; };
 		A1F0C0DE0000000000000003 /* LinkifiedTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0DE0000000000000004 /* LinkifiedTextTests.swift */; };
+		A1A7E5000000000000000001 /* AppRatingPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A7E5000000000000000002 /* AppRatingPrompt.swift */; };
+		A1A7E5000000000000000003 /* AppRatingPromptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A7E5000000000000000004 /* AppRatingPromptTests.swift */; };
 		A280947ACA9B3FE4A91F9FA9 /* ChangeRequestFilterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D98348A059EA7075C85E9E1 /* ChangeRequestFilterSheet.swift */; };
 		A3783BB51B1E475BF9A0666C /* RequestsSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EDF4767ADE4841F4BB8A87B /* RequestsSettingsSection.swift */; };
 		A44A9A13E45DC61CD42C68CB /* AuthTokenRefreshTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DD25B2EDDEE6F061535B8E3 /* AuthTokenRefreshTests.swift */; };
@@ -417,6 +419,8 @@
 		A1AB80A803EB4190FA57AC5E /* RequestsSidebarModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RequestsSidebarModels.swift; sourceTree = "<group>"; };
 		A1F0C0DE0000000000000002 /* LinkifiedText.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LinkifiedText.swift; sourceTree = "<group>"; };
 		A1F0C0DE0000000000000004 /* LinkifiedTextTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LinkifiedTextTests.swift; sourceTree = "<group>"; };
+		A1A7E5000000000000000002 /* AppRatingPrompt.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppRatingPrompt.swift; sourceTree = "<group>"; };
+		A1A7E5000000000000000004 /* AppRatingPromptTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppRatingPromptTests.swift; sourceTree = "<group>"; };
 		A22CA4969932ABC3335DC2AB /* ChatManagerDumpDecodeTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChatManagerDumpDecodeTests.swift; sourceTree = "<group>"; };
 		A23534830BD29F1349ACF3E2 /* TeamsListView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TeamsListView.swift; sourceTree = "<group>"; };
 		A688C3489F52A493A745B181 /* InterestProfileTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InterestProfileTests.swift; sourceTree = "<group>"; };
@@ -744,6 +748,7 @@
 				008A38717FC655DC1EA3972B /* AppUpdateChecker.swift */,
 				F1A5E00000000000000000A4 /* PushNotifications.swift */,
 				B1000004201BCDEF /* BFFAPIService.swift */,
+				A1A7E5000000000000000002 /* AppRatingPrompt.swift */,
 				H1000003201BCDEF /* SAPSystemStore.swift */,
 				H1000004201BCDEF /* CodeAPIService.swift */,
 				0305A5E601A51E5EAC372BEF /* Storage */,
@@ -884,6 +889,7 @@
 				2DE482D87F2CAA36631B2021 /* RequestsAPIClientTests.swift */,
 				7363161AD83D88DCDB80A2DF /* ChangeRequestStatusStyleTests.swift */,
 				A1F0C0DE0000000000000004 /* LinkifiedTextTests.swift */,
+				A1A7E5000000000000000004 /* AppRatingPromptTests.swift */,
 				3CFF5BA0832E438E092ABEB6 /* SidebarLayoutTests.swift */,
 				A7D1E2F3B4C5D6E7F8091A2D /* RequestsDrawerIntroTests.swift */,
 				ACB70B32714733995110FC29 /* RequestsViewModelTests.swift */,
@@ -1132,6 +1138,7 @@
 				B1000012201BCDEF /* APIClient.swift in Sources */,
 				B1000013201BCDEF /* Extensions.swift in Sources */,
 				B1000014201BCDEF /* BFFAPIService.swift in Sources */,
+				A1A7E5000000000000000001 /* AppRatingPrompt.swift in Sources */,
 				B1000015201BCDEF /* RateLimitView.swift in Sources */,
 				B1000016201BCDEF /* StorageView.swift in Sources */,
 				C1000017201BCDEF /* MarkdownView.swift in Sources */,
@@ -1351,6 +1358,7 @@
 				6C9B3CBF72F368439987B875 /* RequestsAPIClientTests.swift in Sources */,
 				7CA7325FD8043961054D0508 /* ChangeRequestStatusStyleTests.swift in Sources */,
 				A1F0C0DE0000000000000003 /* LinkifiedTextTests.swift in Sources */,
+				A1A7E5000000000000000003 /* AppRatingPromptTests.swift in Sources */,
 				0EBF9F831C7BCDF66CBDFF87 /* SidebarLayoutTests.swift in Sources */,
 				A7D1E2F3B4C5D6E7F8091A2E /* RequestsDrawerIntroTests.swift in Sources */,
 				98643E424A55C5E84B9C1B27 /* RequestsViewModelTests.swift in Sources */,

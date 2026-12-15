@@ -125,6 +125,26 @@ struct SettingsView: View {
                 .bfPointerHover()
                 .tag(category)
             }
+
+            // Opens the App Store's review page (any time; the automatic prompt is
+            // AppRatingPrompt). A link, not a category: it has no page of its own here.
+            Link(destination: AppRatingPrompt.writeReviewURL) {
+                HStack {
+                    Label("Rate BlueFunda AI", systemImage: "star")
+                        #if targetEnvironment(macCatalyst)
+                        .font(MacSettingsFont.row)
+                        #endif
+                    Spacer()
+                    Image(systemName: "arrow.up.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+            }
+            .foregroundStyle(.primary)
+            .bfPointerHover()
+            .accessibilityIdentifier("settings.rateApp")
         }
         #if targetEnvironment(macCatalyst)
         .listRowSpacing(5)
