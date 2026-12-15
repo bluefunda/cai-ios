@@ -192,6 +192,50 @@ final class RequestsScreenshotTests: CAIUITests {
         }
     }
 
+    /// An open request never blocks the Assistant: open a request, switch to the Assistant
+    /// (bottom bar on iPhone, rail on iPad / Mac) and pick a chat — the chat shows, not the
+    /// request it was left on.
+    @MainActor
+    func testChatShowsAfterLeavingAnOpenRequest() throws {
+        openRequestsList()
+        let request = app.descendants(matching: .any)["requests.crRow.32"].firstMatch
+        XCTAssertTrue(request.waitForExistence(timeout: 10), "Expected fixture request CR-1042 (id 32)")
+        request.tap()
+        let askAI = app.buttons["requests.detail.askAI"]
+        // iPhone: the first switch to Requests opens the drawer by itself (RequestsDrawerIntro),
+        // and that tap only closes it.
+        if !askAI.waitForExistence(timeout: 3) { request.tap() }
+        XCTAssertTrue(askAI.waitForExistence(timeout: 10), "the request detail is open")
+
+        let bottomBar = app.descendants(matching: .any)["bottombar.space.assistant"].firstMatch
+        if bottomBar.waitForExistence(timeout: 3) {
+            bottomBar.tap()
+        } else {
+            let rail = app.descendants(matching: .any)["rail.assistant.chats"].firstMatch
+            XCTAssertTrue(rail.waitForExistence(timeout: 5), "Assistant on the rail")
+            rail.tap()
+        }
+        sleep(1)
+
+        let chat = app.staticTexts["Q3 Revenue Analysis"].firstMatch
+        if !chat.exists || chat.frame.minX < 0 { openSidebarIfNeeded() }
+        XCTAssertTrue(chat.waitForExistence(timeout: 5), "fixture chat in the chat list")
+        chat.tap()
+
+        let answerAction = app.buttons["chat.message.createRequest"].firstMatch
+        XCTAssertTrue(answerAction.waitForExistence(timeout: 10), "the picked chat is on screen")
+        XCTAssertFalse(askAI.exists, "the request detail no longer covers the chat")
+
+        // Back on Requests, the request it was left on is still open.
+        let requestsTab = app.descendants(matching: .any)["bottombar.space.requests"].firstMatch
+        if requestsTab.waitForExistence(timeout: 3) {
+            requestsTab.tap()
+        } else {
+            app.descendants(matching: .any)["rail.requests.requests"].firstMatch.tap()
+        }
+        XCTAssertTrue(askAI.waitForExistence(timeout: 10), "the request is still open on Requests")
+    }
+
     /// The board (regular width only), Configurations and User Details, for checking the
     /// layouts on iPhone, iPad and Mac.
     @MainActor

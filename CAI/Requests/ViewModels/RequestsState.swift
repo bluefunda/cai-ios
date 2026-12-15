@@ -35,6 +35,9 @@ final class RequestsState: ObservableObject {
     /// The Projects destination's path (a project, then its requests), kept here like
     /// `requestsPath` so switching to the Assistant and back returns to the same screen.
     @Published var projectsPath = NavigationPath()
+    /// The paths put aside while another destination is on screen (see `leave` / `enter`).
+    private var parkedRequestsPath: [String] = []
+    private var parkedProjectsPath = NavigationPath()
     /// Goes up when a request is saved or deleted, so lists that aren't the Requests
     /// destination's own (a project's requests) reload too.
     @Published var requestsChanged = 0
@@ -69,6 +72,8 @@ final class RequestsState: ObservableObject {
         self.currentUserId = currentUserId
         requestsPath = []
         projectsPath = NavigationPath()
+        parkedRequestsPath = []
+        parkedProjectsPath = NavigationPath()
         githubIssueNotices = [:]
         if userChanged { recents.removeAll() }
 
@@ -134,6 +139,47 @@ final class RequestsState: ObservableObject {
     /// Opens a change request on the Requests destination's stack.
     func openRequest(id: String) {
         requestsPath = [id]
+    }
+
+    // MARK: Leaving and coming back
+
+    /// The shell went from one destination to another: an open request never stays on
+    /// screen over the next one, and is back when its destination is.
+    func moved(from old: SidebarDestination, to new: SidebarDestination) {
+        if case .requests(let left) = old { leave(left) }
+        if case .requests(let entered) = new { enter(entered) }
+    }
+
+    /// Another destination replaces `destination`. iPad/Mac's split view keeps a screen
+    /// pushed on the detail column's stack on show over whatever replaces that stack (a chat
+    /// picked from the Assistant stayed hidden behind the request), so the stack is emptied,
+    /// its path put aside for `enter`.
+    func leave(_ destination: RequestsDestination) {
+        switch destination {
+        case .requests:
+            parkedRequestsPath = requestsPath
+            requestsPath = []
+        case .projects:
+            parkedProjectsPath = projectsPath
+            projectsPath = NavigationPath()
+        default:
+            break
+        }
+    }
+
+    /// `destination` is back on screen: it returns to the screen it was left on, unless
+    /// something already opened another (`openRequest`, a link).
+    func enter(_ destination: RequestsDestination) {
+        switch destination {
+        case .requests:
+            if requestsPath.isEmpty { requestsPath = parkedRequestsPath }
+            parkedRequestsPath = []
+        case .projects:
+            if projectsPath.isEmpty { projectsPath = parkedProjectsPath }
+            parkedProjectsPath = NavigationPath()
+        default:
+            break
+        }
     }
 
     // MARK: Messages badge and opening a conversation

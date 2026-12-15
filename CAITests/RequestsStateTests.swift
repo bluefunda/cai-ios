@@ -129,4 +129,68 @@ final class RequestsStateTests: XCTestCase {
         XCTAssertEqual(StageRail.segments(stage: 0, totalStages: 3)?.current, 1)
         XCTAssertEqual(StageRail.segments(stage: 9, totalStages: 3)?.current, 3)
     }
+
+    // MARK: Leaving and coming back
+
+    func test_leavingRequests_emptiesTheStack_andComingBackRestoresIt() {
+        let state = makeState()
+        state.requestsPath = ["32"]
+
+        state.leave(.requests)
+        XCTAssertEqual(state.requestsPath, [], "nothing stays pushed over the next destination")
+
+        state.enter(.requests)
+        XCTAssertEqual(state.requestsPath, ["32"], "back on the request it was left on")
+
+        state.leave(.requests)
+        state.enter(.requests)
+        state.enter(.requests)
+        XCTAssertEqual(state.requestsPath, ["32"])
+    }
+
+    func test_comingBack_keepsARequestOpenedMeanwhile() {
+        let state = makeState()
+        state.requestsPath = ["32"]
+        state.leave(.requests)
+
+        state.openRequest(id: "7")
+        state.enter(.requests)
+
+        XCTAssertEqual(state.requestsPath, ["7"])
+        state.leave(.requests)
+        state.enter(.requests)
+        XCTAssertEqual(state.requestsPath, ["7"], "the older path was dropped, not restored later")
+    }
+
+    func test_leavingProjects_emptiesAndRestoresItsStack() {
+        let state = makeState()
+        state.projectsPath.append("p-1")
+
+        state.leave(.projects)
+        XCTAssertTrue(state.projectsPath.isEmpty)
+
+        state.enter(.projects)
+        XCTAssertEqual(state.projectsPath.count, 1)
+    }
+
+    func test_movingToTheAssistantAndBack_restoresTheOpenRequest() {
+        let state = makeState()
+        state.requestsPath = ["32"]
+
+        state.moved(from: .requests(.requests), to: .assistant(.chats))
+        XCTAssertEqual(state.requestsPath, [], "the chat isn't covered by the request")
+
+        state.moved(from: .assistant(.chats), to: .requests(.requests))
+        XCTAssertEqual(state.requestsPath, ["32"])
+    }
+
+    func test_leavingAnotherDestination_leavesTheStacksAlone() {
+        let state = makeState()
+        state.requestsPath = ["32"]
+
+        state.leave(.messages)
+        state.enter(.messages)
+
+        XCTAssertEqual(state.requestsPath, ["32"])
+    }
 }
