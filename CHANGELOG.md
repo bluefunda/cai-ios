@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.39.1](https://github.com/bluefunda/cai-ios/compare/v2.39.0...v2.39.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **requests:** a chat picked from the Assistant no longer stays hidden behind an open request ([6069384](https://github.com/bluefunda/cai-ios/commit/6069384f00b57b4632b2593ac788a4ca109ec108))
+
 ## [2.39.0](https://github.com/bluefunda/cai-ios/compare/v2.38.0...v2.39.0) (2026-12-15)
 
 
