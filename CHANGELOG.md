@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.40.0](https://github.com/bluefunda/cai-ios/compare/v2.39.1...v2.40.0) (2026-12-15)
+
+
+### Features
+
+* **requests:** show links in comments as links ([155f8c3](https://github.com/bluefunda/cai-ios/commit/155f8c313745ba3ea60707523c3b64b143d74f9d))
+
 ## [2.39.1](https://github.com/bluefunda/cai-ios/compare/v2.39.0...v2.39.1) (2026-12-15)
 
 
