@@ -1,3 +1,2 @@
 New in this release:
-• Animated mascot in the live thinking row
-• Mascot in the first "Elevating your answer…" row too
+• Show links in a request's description as links
