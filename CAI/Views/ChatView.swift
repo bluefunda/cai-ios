@@ -181,6 +181,8 @@ struct ChatView: View {
         // composer's chrome, the bottom bar), without taking the tap from what's under it.
         .background(KeyboardDismissTapInstaller(isEnabled: isInputFocused) { dismissKeyboard() })
         #endif
+        .appRatingPrompt(isStreaming: chatManager.isStreaming,
+                         endedBadly: chatManager.didStopCurrentMessage || chatManager.error != nil)
         // Dismiss keyboard the moment the response starts rendering
         .onChange(of: chatManager.isStreaming) { _, streaming in
             guard streaming else { return }
