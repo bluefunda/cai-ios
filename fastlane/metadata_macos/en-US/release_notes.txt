@@ -1,2 +1,2 @@
 New in this release:
-• Show links in comments as links
+• Ask for an App Store rating at a good moment
