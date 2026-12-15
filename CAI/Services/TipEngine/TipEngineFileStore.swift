@@ -62,3 +62,23 @@ private extension JSONDecoder {
         return decoder
     }()
 }
+
+// MARK: - Ratings Store
+
+final class RatingsStore {
+    private let fileStore: TipEngineFileStore<[String: Int]> 
+    
+    init() {
+        self.fileStore = TipEngineFileStore(filename: "ratings.json")
+    }
+    
+    func saveRating(for messageId: String, rating: Int) -> Bool {
+        var ratings = loadRatings()
+        ratings[messageId] = rating
+        return fileStore.save(ratings)
+    }
+
+    func loadRatings() -> [String: Int] {
+        return fileStore.load() ?? [:]
+    }
+}

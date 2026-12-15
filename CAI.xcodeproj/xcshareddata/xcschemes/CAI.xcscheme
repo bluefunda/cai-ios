@@ -89,6 +89,10 @@
       <CommandLineArguments>
          <CommandLineArgument
             argument = "-bf_feature_requests YES"
+            isEnabled = "YES">
+         </CommandLineArgument>
+         <CommandLineArgument
+            argument = "-bf_requests_local YES"
             isEnabled = "NO">
          </CommandLineArgument>
          <CommandLineArgument

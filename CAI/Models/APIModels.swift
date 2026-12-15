@@ -685,3 +685,10 @@ struct APIErrorDTO: Codable {
 struct FileLinkResponse: Decodable {
     let downloadUrl: String
 }
+
+// MARK: - Ratings
+
+struct RatingSubmission: Codable {
+    let messageId: String
+    let rating: Int // 1 to 5 scale
+}
