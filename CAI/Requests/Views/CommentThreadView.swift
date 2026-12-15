@@ -222,7 +222,7 @@ private struct CommentRow: View {
                             .lineLimit(1)
                     }
                 }
-                Text(comment.plainTextBody)
+                Text(LinkifiedText.attributed(comment.plainTextBody))
                     .font(RQFont.body)
                     .foregroundStyle(.primary)
                     .textSelection(.enabled)
