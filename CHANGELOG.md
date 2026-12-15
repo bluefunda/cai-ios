@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.39.0](https://github.com/bluefunda/cai-ios/compare/v2.38.0...v2.39.0) (2026-12-15)
+
+
+### Features
+
+* **requests:** show links in a request's description as links ([41c399e](https://github.com/bluefunda/cai-ios/commit/41c399e99e54cced93fd45f8f41d7edb7217a348))
+* **requests:** show links in a request's description as links ([ff722c0](https://github.com/bluefunda/cai-ios/commit/ff722c0afc28b6c6154a49dbc2118ca1ee234ff7))
+
 ## [2.38.0](https://github.com/bluefunda/cai-ios/compare/v2.37.0...v2.38.0) (2026-12-14)
 
 
