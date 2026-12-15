@@ -75,7 +75,6 @@
 		616A41CCEC604DC9AFE9F986 /* ABAPerConnectFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07C2D3DF9E143828530204D /* ABAPerConnectFormView.swift */; };
 		62BC5ECA748BA2907E12AAA2 /* ComposerPickers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01905164500684B2385FE524 /* ComposerPickers.swift */; };
 		6308F148AFF92ECD6CC68B9D /* ChangeRequestStatus+Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C2E1DA4C8EB3517A313B2DA /* ChangeRequestStatus+Style.swift */; };
-		A1F0C0DE0000000000000001 /* LinkifiedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0DE0000000000000002 /* LinkifiedText.swift */; };
 		6330D67F156E5631C3DEED25 /* ShareCardFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CBEEE43BF02398BFA3653C9 /* ShareCardFormatter.swift */; };
 		67A1E6572452766E06645E42 /* ChatManager+TipEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B355E56C168401FCCF508D76 /* ChatManager+TipEngine.swift */; };
 		684D24AFDC9E8E8F26FDA9D9 /* ToolbarComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 933A53904E6D4ED767BE8750 /* ToolbarComponents.swift */; };
@@ -94,7 +93,6 @@
 		7BA6481C901EEF8238CCD9BF /* AppUpdateCheckerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2337E87E8D76B5B82AD14B3C /* AppUpdateCheckerTests.swift */; };
 		7BD1AE79D628C3DAA05A161B /* TeamsListViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F5313CB74C0A579CC6B0921 /* TeamsListViewModel.swift */; };
 		7CA7325FD8043961054D0508 /* ChangeRequestStatusStyleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7363161AD83D88DCDB80A2DF /* ChangeRequestStatusStyleTests.swift */; };
-		A1F0C0DE0000000000000003 /* LinkifiedTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0DE0000000000000004 /* LinkifiedTextTests.swift */; };
 		7D3141F186A7EC0654614EDE /* InboxStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FEE0B6AC446818C1BA36B60 /* InboxStoreTests.swift */; };
 		7E552AEEE851FE99A2BA391F /* ManageTeamsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3942439B5961FA5D7E1218B /* ManageTeamsView.swift */; };
 		7F029EB3C0426A926C74B2FA /* NewChangeRequestView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AA888757300DEC7B993BF45 /* NewChangeRequestView.swift */; };
@@ -138,6 +136,8 @@
 		A1000009201BCDEF /* BFFChatService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000019201BCDEF /* BFFChatService.swift */; };
 		A100000A201BCDEF /* AuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100001A201BCDEF /* AuthManager.swift */; };
 		A100000B201BCDEF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A100001B201BCDEF /* Assets.xcassets */; };
+		A1F0C0DE0000000000000001 /* LinkifiedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0DE0000000000000002 /* LinkifiedText.swift */; };
+		A1F0C0DE0000000000000003 /* LinkifiedTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0DE0000000000000004 /* LinkifiedTextTests.swift */; };
 		A280947ACA9B3FE4A91F9FA9 /* ChangeRequestFilterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D98348A059EA7075C85E9E1 /* ChangeRequestFilterSheet.swift */; };
 		A3783BB51B1E475BF9A0666C /* RequestsSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EDF4767ADE4841F4BB8A87B /* RequestsSettingsSection.swift */; };
 		A44A9A13E45DC61CD42C68CB /* AuthTokenRefreshTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DD25B2EDDEE6F061535B8E3 /* AuthTokenRefreshTests.swift */; };
@@ -367,7 +367,6 @@
 		71274A8FE1C29917466CFB83 /* DocumentPickerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DocumentPickerView.swift; sourceTree = "<group>"; };
 		7300A4909791517DA556F789 /* ShareSheetPresenter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareSheetPresenter.swift; sourceTree = "<group>"; };
 		7363161AD83D88DCDB80A2DF /* ChangeRequestStatusStyleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChangeRequestStatusStyleTests.swift; sourceTree = "<group>"; };
-		A1F0C0DE0000000000000004 /* LinkifiedTextTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LinkifiedTextTests.swift; sourceTree = "<group>"; };
 		73CC7BE93E4A4E0AAC40DD2F /* ChatInputView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChatInputView.swift; sourceTree = "<group>"; };
 		73D7DD7C43BBF8C906E50131 /* CAIUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CAIUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		747A3988962566A6CB06DE76 /* SidebarConversationList.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SidebarConversationList.swift; sourceTree = "<group>"; };
@@ -394,7 +393,6 @@
 		966CFAC1869BDA106081D032 /* RequestsFixtures.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RequestsFixtures.swift; sourceTree = "<group>"; };
 		9A1002553509FABACD57EEB5 /* RequestsAPIModelsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RequestsAPIModelsTests.swift; sourceTree = "<group>"; };
 		9C2E1DA4C8EB3517A313B2DA /* ChangeRequestStatus+Style.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "ChangeRequestStatus+Style.swift"; sourceTree = "<group>"; };
-		A1F0C0DE0000000000000002 /* LinkifiedText.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LinkifiedText.swift; sourceTree = "<group>"; };
 		9C31531AA209DBE7101D28F4 /* MessageFileLinks.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MessageFileLinks.swift; sourceTree = "<group>"; };
 		9DD324A55B8D79ACD08223D7 /* FeatureRail.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FeatureRail.swift; sourceTree = "<group>"; };
 		9DE8F50DE8D1A558A0047A45 /* RequestsWorkflowModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RequestsWorkflowModels.swift; sourceTree = "<group>"; };
@@ -417,6 +415,8 @@
 		A100001C201BCDEF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A1000020201BCDEF /* BlueFunda AI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "BlueFunda AI.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1AB80A803EB4190FA57AC5E /* RequestsSidebarModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RequestsSidebarModels.swift; sourceTree = "<group>"; };
+		A1F0C0DE0000000000000002 /* LinkifiedText.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LinkifiedText.swift; sourceTree = "<group>"; };
+		A1F0C0DE0000000000000004 /* LinkifiedTextTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LinkifiedTextTests.swift; sourceTree = "<group>"; };
 		A22CA4969932ABC3335DC2AB /* ChatManagerDumpDecodeTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ChatManagerDumpDecodeTests.swift; sourceTree = "<group>"; };
 		A23534830BD29F1349ACF3E2 /* TeamsListView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TeamsListView.swift; sourceTree = "<group>"; };
 		A688C3489F52A493A745B181 /* InterestProfileTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InterestProfileTests.swift; sourceTree = "<group>"; };
@@ -1537,7 +1537,7 @@
 				CODE_SIGN_ENTITLEMENTS = CAI/CAI.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "CAI/CAI-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 347;
+				CURRENT_PROJECT_VERSION = 351;
 				DEVELOPMENT_TEAM = UR7HWT72SR;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_FILE_ACCESS_DOWNLOADS_FOLDER = readonly;
@@ -1569,7 +1569,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.38.0;
+				MARKETING_VERSION = 2.39.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bluefunda.ai;
 				PRODUCT_MODULE_NAME = CAI;
 				PRODUCT_NAME = "BlueFunda AI";
@@ -1589,7 +1589,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "CAI/CAI-macOS.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
-				CURRENT_PROJECT_VERSION = 347;
+				CURRENT_PROJECT_VERSION = 351;
 				DEVELOPMENT_TEAM = UR7HWT72SR;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_FILE_ACCESS_DOWNLOADS_FOLDER = readonly;
@@ -1621,7 +1621,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.38.0;
+				MARKETING_VERSION = 2.39.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bluefunda.ai;
 				PRODUCT_MODULE_NAME = CAI;
 				PRODUCT_NAME = "BlueFunda AI";
@@ -1639,10 +1639,10 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 347;
+				CURRENT_PROJECT_VERSION = 351;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 2.38.0;
+				MARKETING_VERSION = 2.39.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bluefunda.ai.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -1657,10 +1657,10 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 347;
+				CURRENT_PROJECT_VERSION = 351;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 2.38.0;
+				MARKETING_VERSION = 2.39.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.bluefunda.ai.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
