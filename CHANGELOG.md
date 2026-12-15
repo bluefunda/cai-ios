@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.41.0](https://github.com/bluefunda/cai-ios/compare/v2.40.0...v2.41.0) (2026-12-15)
+
+
+### Features
+
+* **rating:** ask for an App Store rating at a good moment ([80fd155](https://github.com/bluefunda/cai-ios/commit/80fd15544500ceeee6a7f14850308ee4292172f3))
+
 ## [2.40.0](https://github.com/bluefunda/cai-ios/compare/v2.39.1...v2.40.0) (2026-12-15)
 
 
