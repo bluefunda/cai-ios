@@ -362,10 +362,8 @@ struct ChatView: View {
             .onChange(of: selectedPhotoItem) { _, item in
                 Task { await loadAttachment(from: item) }
             }
-            Text("AI responses may be inaccurate. Verify important information.")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-                .padding(.bottom, 6)
+            // The "AI responses may be inaccurate" note lives in Settings → About now, as in the
+            // Claude app: the space under the composer stays clear.
         }
     }
 
@@ -667,7 +665,11 @@ struct ChatView: View {
         }
     }
 
+    /// Mac only. On iPhone and iPad a chat opens with the keyboard down and the composer folded to
+    /// one row, as in the Claude app; the composer opens when tapped. The Mac has no soft keyboard
+    /// covering the chat, so there the cursor is still put in the composer.
     private func triggerFocus(delay milliseconds: Int) {
+        #if targetEnvironment(macCatalyst)
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(milliseconds))
             setInputFocused(true)
@@ -682,6 +684,7 @@ struct ChatView: View {
             try? await Task.sleep(for: .milliseconds(200))
             setInputFocused(true)
         }
+        #endif
     }
 
 }
