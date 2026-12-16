@@ -354,6 +354,27 @@ final class RequestsScreenshotTests: CAIUITests {
     }
 }
 
+/// Settings lists "Rate BlueFunda AI" below the categories, styled like them.
+final class SettingsRateRowUITests: CAIUITests {
+    @MainActor
+    func testRateRowIsListed() throws {
+        let hamburger = app.buttons["hamburgerButton"]
+        if hamburger.waitForExistence(timeout: 10) { hamburger.tap() }
+        let profileButton = app.buttons["profileMenuButton"]
+        XCTAssertTrue(profileButton.waitForExistence(timeout: 10), "profile menu")
+        profileButton.tap()
+        let settingsItem = app.buttons["Settings"]
+        XCTAssertTrue(settingsItem.waitForExistence(timeout: 5), "Settings in the profile menu")
+        settingsItem.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["settings.rateApp"].firstMatch.waitForExistence(timeout: 10))
+        sleep(1)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "settings-rate-row"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
+
 /// The composer at rest is one row ("+", the field, mic); focusing the field opens the options
 /// row (model, Persona) under it, as in the Claude app.
 final class ComposerUITests: CAIUITests {
@@ -363,15 +384,9 @@ final class ComposerUITests: CAIUITests {
         let modelPicker = app.descendants(matching: .any)["composerModelPicker"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 15), "composer")
 
-        // A new chat focuses the composer at launch: take focus away by opening and closing the
-        // drawer (opening it resigns the composer).
-        let hamburger = app.buttons["hamburgerButton"]
-        if hamburger.waitForExistence(timeout: 5) {
-            hamburger.tap()
-            sleep(1)
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
-            sleep(1)
-        }
+        // A chat opens like the Claude app's: no keyboard, the composer folded to one row.
+        sleep(2)
+        XCTAssertEqual(app.keyboards.count, 0, "no keyboard until the composer is tapped")
         XCTAssertFalse(modelPicker.exists, "at rest the options row is hidden")
         attach("composer-at-rest")
 
