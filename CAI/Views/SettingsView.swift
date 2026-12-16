@@ -126,39 +126,8 @@ struct SettingsView: View {
                 .tag(category)
             }
 
-            // Opens the App Store's review page (any time; the automatic prompt is
-            // AppRatingPrompt). A link, not a category: it has no page of its own here.
-            // Styled like the category rows above: icon in the accent colour, primary title, and
-            // the same chevron (a Link's label is otherwise drawn all in one colour).
-            Link(destination: AppRatingPrompt.writeReviewURL) {
-                HStack {
-                    Label {
-                        Text("Rate BlueFunda AI")
-                            .foregroundStyle(.primary)
-                    } icon: {
-                        Image(systemName: "star")
-                            .foregroundStyle(Color.accentColor)
-                    }
-                    #if targetEnvironment(macCatalyst)
-                    .font(MacSettingsFont.row)
-                    #endif
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        #if targetEnvironment(macCatalyst)
-                        .font(MacSettingsFont.caption.weight(.semibold))
-                        #else
-                        .font(.caption.weight(.semibold))
-                        #endif
-                        .foregroundColor(.secondary)
-                }
-                #if targetEnvironment(macCatalyst)
-                .padding(.vertical, 4)
-                #endif
-                .frame(maxWidth: .infinity)
-                .contentShape(Rectangle())
-            }
-            .bfPointerHover()
-            .accessibilityIdentifier("settings.rateApp")
+            // Opens the App Store's review page; a link, not a category (no page of its own).
+            RateAppSettingsRow()
         }
         #if targetEnvironment(macCatalyst)
         .listRowSpacing(5)

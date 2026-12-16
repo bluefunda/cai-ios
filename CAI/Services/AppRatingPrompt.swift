@@ -83,6 +83,43 @@ private struct AppRatingPromptModifier: ViewModifier {
     }
 }
 
+/// Settings' "Rate BlueFunda AI" row: opens the App Store's review page any time (the automatic
+/// prompt is AppRatingPrompt). Styled like the category rows above it — accent-coloured icon,
+/// primary title, the same chevron — since a Link's label is otherwise drawn all in one colour.
+struct RateAppSettingsRow: View {
+    var body: some View {
+        Link(destination: AppRatingPrompt.writeReviewURL) {
+            HStack {
+                Label {
+                    Text("Rate BlueFunda AI")
+                        .foregroundStyle(.primary)
+                } icon: {
+                    Image(systemName: "star")
+                        .foregroundStyle(Color.accentColor)
+                }
+                #if targetEnvironment(macCatalyst)
+                .font(MacSettingsFont.row)
+                #endif
+                Spacer()
+                Image(systemName: "chevron.right")
+                    #if targetEnvironment(macCatalyst)
+                    .font(MacSettingsFont.caption.weight(.semibold))
+                    #else
+                    .font(.caption.weight(.semibold))
+                    #endif
+                    .foregroundColor(.secondary)
+            }
+            #if targetEnvironment(macCatalyst)
+            .padding(.vertical, 4)
+            #endif
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .bfPointerHover()
+        .accessibilityIdentifier("settings.rateApp")
+    }
+}
+
 extension View {
     func appRatingPrompt(isStreaming: Bool, endedBadly: Bool) -> some View {
         modifier(AppRatingPromptModifier(isStreaming: isStreaming, endedBadly: endedBadly))
