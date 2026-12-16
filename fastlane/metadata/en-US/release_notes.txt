@@ -1,2 +1,4 @@
 New in this release:
-• Ask for an App Store rating at a good moment
+• Keep the composer to one row until it's focused
+
+Plus bug fixes and performance improvements.
