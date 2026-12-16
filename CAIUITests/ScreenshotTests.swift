@@ -353,3 +353,39 @@ final class RequestsScreenshotTests: CAIUITests {
         }
     }
 }
+
+/// The composer at rest is one row ("+", the field, mic); focusing the field opens the options
+/// row (model, Persona) under it, as in the Claude app.
+final class ComposerUITests: CAIUITests {
+    @MainActor
+    func testComposerOpensItsOptionsWhenFocused() throws {
+        let field = app.descendants(matching: .any)["composerTextField"].firstMatch
+        let modelPicker = app.descendants(matching: .any)["composerModelPicker"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "composer")
+
+        // A new chat focuses the composer at launch: take focus away by opening and closing the
+        // drawer (opening it resigns the composer).
+        let hamburger = app.buttons["hamburgerButton"]
+        if hamburger.waitForExistence(timeout: 5) {
+            hamburger.tap()
+            sleep(1)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
+            sleep(1)
+        }
+        XCTAssertFalse(modelPicker.exists, "at rest the options row is hidden")
+        attach("composer-at-rest")
+
+        field.tap()
+        XCTAssertTrue(modelPicker.waitForExistence(timeout: 5), "focusing the field shows the options row")
+        sleep(1)
+        attach("composer-open")
+    }
+
+    @MainActor
+    private func attach(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
