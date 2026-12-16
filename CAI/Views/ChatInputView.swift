@@ -170,9 +170,11 @@ struct ChatInputView: View {
             RoundedRectangle(cornerRadius: BFRadius.composer, style: .continuous)
                 .strokeBorder(BFColor.hairline, lineWidth: 1)
         )
+        #if !targetEnvironment(macCatalyst)
         // A tap anywhere in the composer (its options, the "+") is not a tap outside the input:
         // the keyboard stays up and the composer stays open (KeyboardDismissTapInstaller).
         .background(KeyboardDismissTapExclusion())
+        #endif
         .shadow(color: .black.opacity(0.06), radius: 14, x: 0, y: 4)
         .padding(.horizontal, BFSpacing._4)
         .padding(.top, 6)
