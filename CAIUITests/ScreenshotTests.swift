@@ -363,15 +363,9 @@ final class ComposerUITests: CAIUITests {
         let modelPicker = app.descendants(matching: .any)["composerModelPicker"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 15), "composer")
 
-        // A new chat focuses the composer at launch: take focus away by opening and closing the
-        // drawer (opening it resigns the composer).
-        let hamburger = app.buttons["hamburgerButton"]
-        if hamburger.waitForExistence(timeout: 5) {
-            hamburger.tap()
-            sleep(1)
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5)).tap()
-            sleep(1)
-        }
+        // A chat opens like the Claude app's: no keyboard, the composer folded to one row.
+        sleep(2)
+        XCTAssertEqual(app.keyboards.count, 0, "no keyboard until the composer is tapped")
         XCTAssertFalse(modelPicker.exists, "at rest the options row is hidden")
         attach("composer-at-rest")
 

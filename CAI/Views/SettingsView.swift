@@ -492,6 +492,12 @@ struct SettingsView: View {
                         #endif
                         .foregroundColor(.secondary)
                 }
+            } footer: {
+                // Was under the chat composer; kept here, as in the Claude app.
+                Text("AI responses may be inaccurate. Verify important information.")
+                    #if targetEnvironment(macCatalyst)
+                    .font(MacSettingsFont.caption)
+                    #endif
             }
 
             // Internal infra detail — trm realm only.
