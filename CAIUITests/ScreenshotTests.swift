@@ -354,6 +354,27 @@ final class RequestsScreenshotTests: CAIUITests {
     }
 }
 
+/// Settings lists "Rate BlueFunda AI" below the categories, styled like them.
+final class SettingsRateRowUITests: CAIUITests {
+    @MainActor
+    func testRateRowIsListed() throws {
+        let hamburger = app.buttons["hamburgerButton"]
+        if hamburger.waitForExistence(timeout: 10) { hamburger.tap() }
+        let profileButton = app.buttons["profileMenuButton"]
+        XCTAssertTrue(profileButton.waitForExistence(timeout: 10), "profile menu")
+        profileButton.tap()
+        let settingsItem = app.buttons["Settings"]
+        XCTAssertTrue(settingsItem.waitForExistence(timeout: 5), "Settings in the profile menu")
+        settingsItem.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["settings.rateApp"].firstMatch.waitForExistence(timeout: 10))
+        sleep(1)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "settings-rate-row"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
+
 /// The composer at rest is one row ("+", the field, mic); focusing the field opens the options
 /// row (model, Persona) under it, as in the Claude app.
 final class ComposerUITests: CAIUITests {
