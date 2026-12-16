@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.42.0](https://github.com/bluefunda/cai-ios/compare/v2.41.0...v2.42.0) (2026-12-16)
+
+
+### Features
+
+* **chat:** keep the composer to one row until it's focused ([e2ea141](https://github.com/bluefunda/cai-ios/commit/e2ea14132187bc8c7e42ae880e7f5b4c4ab5d36e))
+* **chat:** keep the composer to one row until it's focused ([cfe6f1f](https://github.com/bluefunda/cai-ios/commit/cfe6f1fd5a454a423408a6ed4b6d20d2385eaeb6))
+
+
+### Bug Fixes
+
+* **chat:** build the composer on Mac Catalyst ([4058ab2](https://github.com/bluefunda/cai-ios/commit/4058ab2f80ced39ab614ff389eed94cc0f28947b))
+
 ## [2.41.0](https://github.com/bluefunda/cai-ios/compare/v2.40.0...v2.41.0) (2026-12-15)
 
 
