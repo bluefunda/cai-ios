@@ -1,4 +1,4 @@
 New in this release:
-• Keep the composer to one row until it's focused
+• Open chats without the keyboard; move the AI note to Settings
 
 Plus bug fixes and performance improvements.
