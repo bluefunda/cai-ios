@@ -131,13 +131,145 @@ struct ChatInputView: View {
         }
     }
 
-    // Two-row layout (text field on top, accessory controls below) —
+    /// Claude-style: at rest the composer is one row ("+", the field, mic/send). Once the field is
+    /// focused or holds something, the field takes the whole first row and the options row (Persona,
+    /// model, mic/send) appears under it. The Mac has no keyboard to make room for: always open.
+    private var isExpanded: Bool {
+        #if targetEnvironment(macCatalyst)
+        return true
+        #else
+        return isFocused.wrappedValue || !text.isEmpty || attachmentFilename != nil
+        #endif
+    }
+
+    // Two-row layout when open (text field on top, accessory controls below) —
     // matches the Claude/ChatGPT composer shape (bluefunda/cai-ios#217
     // follow-up). Keeps the persona toggle's visible "Persona" label from
     // fighting the text field and send button for horizontal space on
     // narrow screens, which is exactly what a single-row layout couldn't do.
     private var composerRow: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // The field stays the same view in both states (only its neighbours come and go), so
+            // focusing it to open the composer doesn't rebuild it and drop the keyboard.
+            HStack(alignment: .center, spacing: 6) {
+                if !isExpanded, showsPlusButton { plusButton }
+                composerField
+                if !isExpanded { micOrSendButton }
+            }
+
+            if isExpanded {
+                optionsRow
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+        }
+        .animation(BFMotion.easingDefault, value: isExpanded)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(BFColor.surfaceRaised, in: RoundedRectangle(cornerRadius: BFRadius.composer, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: BFRadius.composer, style: .continuous)
+                .strokeBorder(BFColor.hairline, lineWidth: 1)
+        )
+        // A tap anywhere in the composer (its options, the "+") is not a tap outside the input:
+        // the keyboard stays up and the composer stays open (KeyboardDismissTapInstaller).
+        .background(KeyboardDismissTapExclusion())
+        .shadow(color: .black.opacity(0.06), radius: 14, x: 0, y: 4)
+        .padding(.horizontal, BFSpacing._4)
+        .padding(.top, 6)
+        .padding(.bottom, 10)
+        .background(BFColor.surfaceCanvas)
+        // On the composer, not the "+" button: the button moves between the two rows, and a sheet
+        // tied to it would close the moment the composer folds (opening a sheet hides the keyboard).
+        .sheet(isPresented: $showAttachSheet, onDismiss: {
+            if pendingManageAgents {
+                pendingManageAgents = false
+                showManageAgentsSettings = true
+            }
+            // On the next run loop turn, not inside onDismiss: Take Photo hides
+            // the keyboard, and doing that while SwiftUI is still tearing the
+            // sheet down re-enters its presentation update — a Swift exclusivity
+            // crash (SheetBridge.preferencesDidChange) whenever the keyboard was up.
+            if let action = pendingAttachAction {
+                pendingAttachAction = nil
+                DispatchQueue.main.async { action() }
+            }
+        }) {
+            ComposerAttachSheet(
+                onPickCamera: onPickCamera.map { pick in { pendingAttachAction = pick } },
+                onPickPhoto: onPickPhoto,
+                onPickFile: onPickFile.map { pick in { pendingAttachAction = pick } },
+                onPickDumpScreenshot: onPickDumpScreenshot,
+                onManageAgents: { pendingManageAgents = true }
+            )
+        }
+        .sheet(isPresented: $showManageAgentsSettings) {
+            // Explicit re-injection, same as ContentView's own SettingsView
+            // sheet (cai-ios#254) — its NavigationSplitView sidebar doesn't
+            // reliably inherit environment objects on Mac Catalyst, which
+            // crashed the app ("No ObservableObject of type AuthManager
+            // found") the moment this sheet's sidebar column appeared.
+            SettingsView(initialCategory: .connectors)
+                .environmentObject(authManager)
+                .environmentObject(chatManager)
+                .environmentObject(iapManager)
+        }
+    }
+
+    /// "+" — attach options and/or per-chat Connectors toggles, shown whenever either has something to offer.
+    private var showsPlusButton: Bool { attachEnabled || !chatManager.visibleMCPServers.isEmpty }
+
+    private var plusButton: some View {
+        Button {
+            showAttachSheet = true
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .disabled(isStreaming)
+        .accessibilityLabel("Add")
+        .accessibilityIdentifier("composerPlusButton")
+        .bfPointerHover()
+    }
+
+    /// Persona and the model, then mic/send — only while the composer is open.
+    private var optionsRow: some View {
+        HStack(alignment: .center, spacing: 6) {
+            if showsPlusButton { plusButton }
+
+            if personaFeatureEnabled {
+                PersonaComposerControl(
+                    isOn: personaToggleOn,
+                    currentPersona: currentPersona,
+                    options: personaOptions,
+                    onSelect: onSelectPersona
+                )
+                .disabled(isStreaming)
+            }
+
+            Spacer(minLength: 0)
+
+            // Lives inside the composer (like Persona on the left) rather
+            // than the top bar — right side, directly next to mic/send.
+            ModeModelPicker()
+                .disabled(isStreaming)
+                .accessibilityIdentifier("composerModelPicker")
+                .transaction {
+                    $0.animation = nil
+                    $0.disablesAnimations = true
+                }
+
+            micOrSendButton
+        }
+    }
+
+    @ViewBuilder
+    private var composerField: some View {
+        Group {
             #if targetEnvironment(macCatalyst)
             // MacComposerTextView (see that file): a vertical-axis TextField's underlying
             // UITextView claims a bare Return for its own "insert newline" handling before
@@ -192,132 +324,50 @@ struct ChatInputView: View {
                 // (KeyboardDismissTapInstaller).
                 .background(KeyboardDismissTapExclusion())
             #endif
-
-            HStack(alignment: .center, spacing: 6) {
-                // "+" button — attach options and/or per-chat Connectors
-                // toggles, shown whenever either has something to offer.
-                if attachEnabled || !chatManager.visibleMCPServers.isEmpty {
-                    Button {
-                        showAttachSheet = true
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 32, height: 32)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .fixedSize()
-                    .disabled(isStreaming)
-                    .bfPointerHover()
-                    .sheet(isPresented: $showAttachSheet, onDismiss: {
-                        if pendingManageAgents {
-                            pendingManageAgents = false
-                            showManageAgentsSettings = true
-                        }
-                        // On the next run loop turn, not inside onDismiss: Take Photo hides
-                        // the keyboard, and doing that while SwiftUI is still tearing the
-                        // sheet down re-enters its presentation update — a Swift exclusivity
-                        // crash (SheetBridge.preferencesDidChange) whenever the keyboard was up.
-                        if let action = pendingAttachAction {
-                            pendingAttachAction = nil
-                            DispatchQueue.main.async { action() }
-                        }
-                    }) {
-                        ComposerAttachSheet(
-                            onPickCamera: onPickCamera.map { pick in { pendingAttachAction = pick } },
-                            onPickPhoto: onPickPhoto,
-                            onPickFile: onPickFile.map { pick in { pendingAttachAction = pick } },
-                            onPickDumpScreenshot: onPickDumpScreenshot,
-                            onManageAgents: { pendingManageAgents = true }
-                        )
-                    }
-                    .sheet(isPresented: $showManageAgentsSettings) {
-                        // Explicit re-injection, same as ContentView's own SettingsView
-                        // sheet (cai-ios#254) — its NavigationSplitView sidebar doesn't
-                        // reliably inherit environment objects on Mac Catalyst, which
-                        // crashed the app ("No ObservableObject of type AuthManager
-                        // found") the moment this sheet's sidebar column appeared.
-                        SettingsView(initialCategory: .connectors)
-                            .environmentObject(authManager)
-                            .environmentObject(chatManager)
-                            .environmentObject(iapManager)
-                    }
-                }
-
-                if personaFeatureEnabled {
-                    PersonaComposerControl(
-                        isOn: personaToggleOn,
-                        currentPersona: currentPersona,
-                        options: personaOptions,
-                        onSelect: onSelectPersona
-                    )
-                    .disabled(isStreaming)
-                }
-
-                Spacer(minLength: 0)
-
-                // Lives inside the composer (like Persona on the left) rather
-                // than the top bar — right side, directly next to mic/send.
-                ModeModelPicker()
-                    .disabled(isStreaming)
-                    .transaction {
-                        $0.animation = nil
-                        $0.disablesAnimations = true
-                    }
-
-                // Mic button — replaced by the send button once there's something to send, and
-                // by the stop button while streaming (canSend alone goes false once the
-                // composer clears post-send, which without the isStreaming check here would
-                // fall through to showing the mic button instead of Stop during the response).
-                if let micTap = onMicTap, !canSend, !isStreaming {
-                    Button(action: micTap) {
-                        Image(systemName: "mic.fill")
-                            .font(.system(size: 18))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 32, height: 32)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(isStreaming)
-                    .bfPointerHover()
-                } else {
-                    Button {
-                        isStreaming ? onStop() : onSend()
-                    } label: {
-                        let active = isStreaming || canSend
-                        Circle()
-                            .fill(active
-                                  ? AnyShapeStyle(BFColor.primary.gradient)
-                                  : AnyShapeStyle(BFColor.surfaceSunken))
-                            .frame(width: 32, height: 32)
-                            .overlay {
-                                Image(systemName: isStreaming ? "stop.fill" : "arrow.up")
-                                    .font(.system(size: isStreaming ? 12 : 15, weight: .bold))
-                                    .foregroundStyle(active ? Color.white : Color.secondary)
-                            }
-                            .animation(BFMotion.easingDefault, value: active)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!isStreaming && !canSend)
-                    .bfPointerHover()
-                    // ⌘↩ sends on Mac (and external keyboards on iOS); plain ↩ adds a newline
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .accessibilityIdentifier("composerSendButton")
-                }
-            }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(BFColor.surfaceRaised, in: RoundedRectangle(cornerRadius: BFRadius.composer, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: BFRadius.composer, style: .continuous)
-                .strokeBorder(BFColor.hairline, lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.06), radius: 14, x: 0, y: 4)
-        .padding(.horizontal, BFSpacing._4)
-        .padding(.top, 6)
-        .padding(.bottom, 10)
-        .background(BFColor.surfaceCanvas)
+    }
+
+    // Mic button — replaced by the send button once there's something to send, and
+    // by the stop button while streaming (canSend alone goes false once the
+    // composer clears post-send, which without the isStreaming check here would
+    // fall through to showing the mic button instead of Stop during the response).
+    @ViewBuilder
+    private var micOrSendButton: some View {
+        if let micTap = onMicTap, !canSend, !isStreaming {
+            Button(action: micTap) {
+                Image(systemName: "mic.fill")
+                    .font(.system(size: 18))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 32, height: 32)
+            }
+            .buttonStyle(.plain)
+            .disabled(isStreaming)
+            .accessibilityLabel("Voice input")
+            .bfPointerHover()
+        } else {
+            Button {
+                isStreaming ? onStop() : onSend()
+            } label: {
+                let active = isStreaming || canSend
+                Circle()
+                    .fill(active
+                          ? AnyShapeStyle(BFColor.primary.gradient)
+                          : AnyShapeStyle(BFColor.surfaceSunken))
+                    .frame(width: 32, height: 32)
+                    .overlay {
+                        Image(systemName: isStreaming ? "stop.fill" : "arrow.up")
+                            .font(.system(size: isStreaming ? 12 : 15, weight: .bold))
+                            .foregroundStyle(active ? Color.white : Color.secondary)
+                    }
+                    .animation(BFMotion.easingDefault, value: active)
+            }
+            .buttonStyle(.plain)
+            .disabled(!isStreaming && !canSend)
+            .bfPointerHover()
+            // ⌘↩ sends on Mac (and external keyboards on iOS); plain ↩ adds a newline
+            .keyboardShortcut(.return, modifiers: .command)
+            .accessibilityIdentifier("composerSendButton")
+        }
     }
 
     private var recordingRow: some View {
