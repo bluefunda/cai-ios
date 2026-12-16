@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.43.0](https://github.com/bluefunda/cai-ios/compare/v2.42.0...v2.43.0) (2026-12-16)
+
+
+### Features
+
+* **chat:** open chats without the keyboard; move the AI note to Settings ([7a2d275](https://github.com/bluefunda/cai-ios/commit/7a2d2757cc14ce7f8d35657578df16a0319feafa))
+* **chat:** open chats without the keyboard; move the AI note to Settings ([6009e8b](https://github.com/bluefunda/cai-ios/commit/6009e8bc11616e1abe3434ac5c00d1f325418e61))
+
+
+### Bug Fixes
+
+* **settings:** keep SettingsView under SwiftLint's type length limit ([3e99198](https://github.com/bluefunda/cai-ios/commit/3e9919831f0a597b0a4b84d45f79dad56ec12215))
+* **settings:** style Rate BlueFunda AI like the other rows ([4537961](https://github.com/bluefunda/cai-ios/commit/4537961f93e0691d0b0b7c4d42800b3f7c7b26f6))
+
 ## [2.42.0](https://github.com/bluefunda/cai-ios/compare/v2.41.0...v2.42.0) (2026-12-16)
 
 
