@@ -1,7 +1,8 @@
 # CAI iOS
 
 Native SwiftUI app for the BlueFunda Cognitive AI Interface.  
-Connects to the existing `cai-bff` backend via KrakenD gateway at `api.bluefunda.com`.
+Connects to the existing `cai-bff` backend via KrakenD gateway at `api.bluefunda.com`, and to the BlueRequests backend (`/requests`) on the same host.  
+Runs on iPhone, iPad and Mac (Mac Catalyst).
 
 ---
 
@@ -9,12 +10,13 @@ Connects to the existing `cai-bff` backend via KrakenD gateway at `api.bluefunda
 
 | Tool | Version |
 |------|---------|
-| Xcode | 15.0+ |
+| Xcode | 27 (what CI selects, see `.github/workflows/ci.yml`) |
 | iOS target | 17.0+ |
-| Swift | 5.9+ |
-| macOS (host) | 14.0+ (Sonoma) |
+| Mac | Mac Catalyst |
+| Swift | 5 language mode |
 
-No third-party dependencies — only Apple SDKs.
+One Swift package dependency: `firebase-ios-sdk` (FirebaseCore, FirebaseMessaging) for push notifications. Xcode resolves it on first open.  
+Fastlane (`Gemfile`) is used for release builds and metadata only.
 
 ---
 
@@ -34,7 +36,7 @@ No third-party dependencies — only Apple SDKs.
 3. **Configure signing**  
    In Xcode → Project → Signing & Capabilities:
    - Set your **Development Team**
-   - Bundle ID is `com.bluefunda.cai` (change if needed)
+   - Bundle ID is `com.bluefunda.ai` (change if needed)
 
 4. **Register the URL scheme**  
    The app uses the `cai://` custom URL scheme for Keycloak OAuth callbacks.  
@@ -42,7 +44,7 @@ No third-party dependencies — only Apple SDKs.
    (Should already be present — check `CAI/Info.plist`.)
 
 5. **Run**  
-   Select an iPhone 15 simulator (iOS 17+) and press ▶.
+   Select an iPhone simulator (iOS 17+) and press ▶.
 
 ---
 
@@ -53,9 +55,10 @@ The app authenticates with **Keycloak** (OIDC/OAuth2).
 - Default Keycloak URL: `https://auth.bluefunda.com`
 - Client ID: `cai-ios`
 - Redirect URI: `cai://auth/callback`
-- Realms: `individual`, `trm`
+- Realms: `individual` (default), `trm`
+- Backend hosts are set in `CAI/Services/Environment.swift` (`AppConfig`)
 
-On first launch, tap **Sign in with Keycloak** → select a realm → complete login in Safari.  
+On first launch, tap **Continue with Google**, **Microsoft** or **Apple**. The realm defaults to `individual`; a realm picker appears after tapping the logo five times.  
 Tokens are stored in the iOS Keychain and auto-refreshed silently.
 
 ---
@@ -64,27 +67,24 @@ Tokens are stored in the iOS Keychain and auto-refreshed silently.
 
 ```
 CAI/
-├── CAIApp.swift              # Entry point, DI wiring, StateObject lifecycle
-├── Models/
-│   └── APIModels.swift       # Codable DTOs for all BFF endpoints
-├── Utilities/
-│   ├── APIClient.swift       # Generic URLSession wrapper with auth injection
-│   └── Extensions.swift      # Date, String, Color, View helpers
+├── CAIApp.swift              # Entry point, DI wiring, SwiftData container
+├── DesignSystem/             # BF* tokens: colors, typography, spacing, buttons
+├── Models/                   # Codable DTOs, SwiftData models, personas, SAP systems
+├── Utilities/                # APIClient, feature flags (BFFeatureFlags), Keychain, helpers
 ├── Services/
 │   ├── ChatServiceProtocol.swift  # Streaming chat abstraction
-│   ├── BFFChatService.swift       # SSE streaming via POST /chats/{id}
+│   ├── BFFChatService.swift       # SSE streaming via POST /chats/{id} (default)
 │   ├── BFFAPIService.swift        # REST calls (models, chats, MCP, etc.)
-│   ├── NATSChatService.swift      # Legacy NATS alternative
-│   └── AuthManager.swift          # Keycloak OAuth + Keychain
-├── ViewModels/
-│   └── ChatManager.swift     # Conversations, models, MCP, rate-limit state
-└── Views/
-    ├── ContentView.swift         # Auth gate + tab shell
-    ├── ChatView.swift            # Chat thread + SSE streaming
-    ├── ConversationsView.swift   # Chat history with search & delete
-    ├── SettingsView.swift        # Account, model, MCP settings
-    ├── RateLimitView.swift       # Token usage / rate-limit display
-    └── StorageView.swift         # Cloud storage placeholder
+│   ├── NATSChatService.swift      # Legacy NATS alternative (only referenced by a SettingsView preview)
+│   ├── AuthManager.swift          # Keycloak OAuth + Keychain
+│   ├── Storage/                   # Local file store for attachments
+│   ├── TipEngine/                 # Tip selection and ranking
+│   └── …                          # IAP, push, app-update check, workspace store
+├── ViewModels/               # ChatManager (+ extensions), CodeManager, StorageViewModel
+├── Views/                    # ContentView (auth gate + shell), chat, settings, storage
+│   ├── Shell/                # Sidebar, feature rail, navigation
+│   └── Code/                 # ABAP object browser and source view
+└── Requests/                 # BlueRequests space: Models, Services, ViewModels, Views
 ```
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for a full walkthrough.
@@ -106,31 +106,28 @@ Base URL: `https://api.bluefunda.com/ai`
 | Rate limits | `GET /rate-limit` |
 | User info | `GET /userinfo` |
 | Storage | `GET /storage/list`, `POST /storage/upload`, etc. |
+| App version | `GET /app-version` |
+| BlueRequests | Base `https://api.bluefunda.com/requests` (see `docs/BLUEREQUESTS_INTEGRATION.md`) |
 
 ---
 
 ## Features
 
-### MVP (Implemented)
-- ✅ Keycloak OAuth login (realm selector)
-- ✅ Silent token refresh + Keychain persistence
-- ✅ Chat send with SSE streaming
-- ✅ Stop generation
-- ✅ Conversation list (loaded from `/chats`)
-- ✅ Lazy message load (loaded on conversation select)
-- ✅ Auto title generation via `/chats/{id}/title`
-- ✅ LLM model selection (loaded from `/models`)
-- ✅ MCP server selection (loaded from `/mcp`)
+### Implemented
+- ✅ Keycloak login (Google, Microsoft, Apple) with silent token refresh + Keychain persistence
+- ✅ Chat send with SSE streaming, stop generation
+- ✅ Conversation list (`/chats`), lazy message load, auto title via `/chats/{id}/title`
+- ✅ LLM model selection (`/models`) and MCP server selection (`/mcp`)
 - ✅ Rate limit view (`/rate-limit`)
-- ✅ User account display
-- ✅ Sign out
+- ✅ File attachments in chat and a cloud storage browser (`StorageView`)
+- ✅ Push notifications (Firebase Messaging / APNs)
+- ✅ Subscriptions (StoreKit, `Products.storekit`)
+- ✅ ABAP code browser and SAP system connections
+- ✅ BlueRequests space (change requests, projects, releases, inbox)
+- ✅ In-app update notice (`/app-version`)
+- ✅ Mac Catalyst build
 
-### Coming in Phase 3
-- Cloud storage browser (basic file list)
-- File upload for chat prompts
-- Push notifications
-- Offline message queue
-- Markdown rendering in AI responses
+Some features sit behind flags in `CAI/Utilities/BFFeatureFlags.swift` (e.g. `bf_feature_requests`, `bf_feature_file_upload`). Override them with a launch argument such as `-bf_feature_requests NO`.
 
 See [`docs/FEATURE_MAPPING.md`](docs/FEATURE_MAPPING.md) for the full web→iOS mapping.
 
@@ -138,14 +135,14 @@ See [`docs/FEATURE_MAPPING.md`](docs/FEATURE_MAPPING.md) for the full web→iOS 
 
 ## Tests
 
-Unit tests are in `CAITests/`. Run via:
+Unit tests are in `CAITests/`, UI tests in `CAIUITests/`. Run via:
 - Xcode: `⌘U`
-- CLI: `xcodebuild test -scheme CAI -destination 'platform=iOS Simulator,name=iPhone 15'`
+- CLI: `xcodebuild test -scheme CAI -destination 'platform=iOS Simulator,name=<an installed iPhone>'`
+- Fastlane: `bundle exec fastlane test`
 
-Test coverage includes:
-- `APIModels` — JSON decoding for all response types
-- `ChatManager` — conversation lifecycle, message sending, streaming
-- `Extensions` — string truncation, date parsing, size formatting
+Test coverage includes chat (`ChatManager*`, SSE parsing, markdown), auth token refresh, the BlueRequests client, models and view models, the tip engine, and sidebar/workspace state.
+
+CI (`.github/workflows/ci.yml`) runs SwiftLint, the iOS tests and a Mac Catalyst build. See [`docs/CI.md`](docs/CI.md).
 
 ---
 
