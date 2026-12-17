@@ -101,6 +101,14 @@ final class AppUpdateChecker: ObservableObject {
         state = Self.state(current: currentVersion, info: info)
     }
 
+    #if DEBUG
+    /// Screenshots and UI tests (-UITestUpdateAvailable): the banner for `latest`,
+    /// without asking the server.
+    func simulateAvailable(_ latest: String) {
+        state = .available(latest: latest, storeURL: URL(string: "https://apps.apple.com"))
+    }
+    #endif
+
     func dismissBanner() {
         guard case .available(let latest, _) = state else { return }
         dismissedVersion = latest
