@@ -50,7 +50,14 @@ struct CAIApp: App {
                 .environment(\.requestsServices, requestsServices)
                 // "Update available" / "Update required" from GET /app-version.
                 .appUpdateNotice(appUpdateChecker)
-                .task { await appUpdateChecker.check() }
+                .task {
+                    await appUpdateChecker.check()
+                    #if DEBUG
+                    if ProcessInfo.processInfo.arguments.contains("-UITestUpdateAvailable") {
+                        appUpdateChecker.simulateAvailable("9.9.9")
+                    }
+                    #endif
+                }
                 // Allow the window to shrink only so far on Mac.
                 // Never set an explicit frame here — it fights the window manager
                 // and breaks fullscreen.

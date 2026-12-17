@@ -81,6 +81,20 @@ struct AppUpdateRequiredView: View {
     }
 }
 
+private extension View {
+    /// The banner as a floating card (Mac): rounded, raised, on the window's background.
+    func appUpdateCard() -> some View {
+        self
+            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(BFColor.hairline, lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(0.12), radius: 16, x: 0, y: 6)
+    }
+}
+
 extension View {
     /// The update banner and the blocking screen, driven by `checker`.
     func appUpdateNotice(_ checker: AppUpdateChecker) -> some View {
@@ -101,12 +115,29 @@ private struct AppUpdateNoticeModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            #if targetEnvironment(macCatalyst)
+            // The Mac window has no title bar of its own: the sidebar's "BlueFunda AI" and
+            // the toolbar buttons sit where a full-width bar would go, so the banner pushed
+            // nothing down and was drawn over them. There it is a card at the top right,
+            // under the toolbar, like a macOS notification.
+            .overlay(alignment: .topTrailing) {
+                if checker.showsBanner {
+                    AppUpdateBanner(latest: latest, onUpdate: openStore, onDismiss: checker.dismissBanner)
+                        .appUpdateCard()
+                        .frame(maxWidth: 380)
+                        .padding(.top, 64)
+                        .padding(.trailing, BFSpacing._4)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+            }
+            #else
             .safeAreaInset(edge: .top, spacing: 0) {
                 if checker.showsBanner {
                     AppUpdateBanner(latest: latest, onUpdate: openStore, onDismiss: checker.dismissBanner)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
             }
+            #endif
             .animation(.easeOut(duration: 0.2), value: checker.showsBanner)
             .fullScreenCover(isPresented: .constant(checker.isUpdateRequired)) {
                 AppUpdateRequiredView(latest: latest, onUpdate: openStore)
