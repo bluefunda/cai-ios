@@ -205,9 +205,14 @@ extension MCPServer {
     /// in every new chat (bluefunda/cai#363). Recognised by server name, not label.
     var isKB: Bool { name == "kb-mcp" }
 
+    /// Blender (blender-mcp): reads and renders the .blend files a user attaches, with
+    /// open-source Blender on the server — no account to connect, so it's built in.
+    /// cai-mcp-go lists it only for organization trm.
+    var isBlender: Bool { name == "blender-mcp" }
+
     /// Built-in agents: always connected for the users they're offered to, and still
     /// switchable off per chat from the composer.
-    var isBuiltIn: Bool { isKB }
+    var isBuiltIn: Bool { isKB || isBlender }
 
     /// Who may see BlueFunda KB: members of organization `trm` with an @bluefunda.com
     /// email — the same check kb-mcp makes on every caller's token. cai-mcp-go already

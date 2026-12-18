@@ -238,6 +238,17 @@ final class ChatManagerMCPTests: XCTestCase {
         XCTAssertFalse(lookalike.isBuiltIn)
     }
 
+    func test_blender_isBuiltIn() {
+        let blender = MCPServer(
+            id: "11", name: "blender-mcp", url: "http://mcp-gateway:3000/blender-mcp",
+            description: nil, label: "Blender"
+        )
+        XCTAssertTrue(blender.isBlender)
+        XCTAssertTrue(blender.isBuiltIn, "nothing to connect: shown as Included, on in new chats")
+        XCTAssertEqual(blender.connectorIconName, "cube")
+        XCTAssertFalse(kb.isBlender)
+    }
+
     func test_kb_allowedOnlyForTRMMembersWithABlueFundaEmail() {
         XCTAssertTrue(MCPServer.isKBAllowed(organizations: ["trm"], email: "dev@bluefunda.com"))
         XCTAssertTrue(MCPServer.isKBAllowed(organizations: ["acme", "trm"], email: "Dev@BlueFunda.com"))
