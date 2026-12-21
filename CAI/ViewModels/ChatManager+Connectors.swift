@@ -210,9 +210,13 @@ extension MCPServer {
     /// cai-mcp-go lists it only for organization trm.
     var isBlender: Bool { name == "blender-mcp" }
 
+    /// Image (image-mcp): generates and edits images on the server (generate_image,
+    /// edit_image) — no account to connect, so it's built in.
+    var isImage: Bool { name == "image-mcp" }
+
     /// Built-in agents: always connected for the users they're offered to, and still
     /// switchable off per chat from the composer.
-    var isBuiltIn: Bool { isKB || isBlender }
+    var isBuiltIn: Bool { isKB || isBlender || isImage }
 
     /// Who may see BlueFunda KB: members of organization `trm` with an @bluefunda.com
     /// email — the same check kb-mcp makes on every caller's token. cai-mcp-go already

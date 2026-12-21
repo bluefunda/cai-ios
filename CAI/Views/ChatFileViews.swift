@@ -3,6 +3,7 @@ import QuickLook
 import PhotosUI
 import UniformTypeIdentifiers
 import AVFoundation
+import ImageIO
 
 // MARK: - Attachment Chip
 
@@ -70,7 +71,8 @@ extension EnvironmentValues {
 
 /// A file the assistant created (bluefunda/cai-ios#371): icon, name, type and size. Tapping
 /// downloads it (or reuses the saved copy) and opens Quick Look, whose share button covers
-/// Share, Save to Files and Open In.
+/// Share, Save to Files and Open In. A raster image (e.g. from image-mcp) also shows inline
+/// above the card, loaded through the same authenticated download as the card itself.
 struct GeneratedFileCard: View {
     let file: MessageFileMetadata
     @EnvironmentObject private var chatManager: ChatManager
@@ -79,6 +81,13 @@ struct GeneratedFileCard: View {
     @State private var isHoveringDownload = false
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @State private var thumbnail: InlineThumbnail = .loading
+
+    private enum InlineThumbnail {
+        case loading
+        case loaded(UIImage, URL)
+        case failed
+    }
 
     private var name: String {
         file.fileName ?? URL(string: file.downloadURL ?? "")?.lastPathComponent ?? "File"
@@ -100,6 +109,9 @@ struct GeneratedFileCard: View {
         }
     }
 
+    /// Formats UIImage decodes; SVG isn't one, so it stays a card.
+    private var isInlineImage: Bool { ["png", "jpg", "jpeg", "webp", "gif"].contains(fileExtension) }
+
     private var subtitle: String {
         guard let size = file.fileSize, size > 0 else { return kind.label }
         return "\(kind.label) · \(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))"
@@ -107,6 +119,9 @@ struct GeneratedFileCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if isInlineImage {
+                inlineImage
+            }
             HStack(spacing: 8) {
                 // Tap the card: preview. Tap the download button: save to Files / a folder.
                 Button { Task { await open(.preview) } } label: {
@@ -164,6 +179,70 @@ struct GeneratedFileCard: View {
                 Text(errorMessage).font(BFFont.caption).foregroundStyle(BFColor.error)
             }
         }
+    }
+
+    @ViewBuilder
+    private var inlineImage: some View {
+        switch thumbnail {
+        case .loading:
+            RoundedRectangle(cornerRadius: BFRadius.card, style: .continuous)
+                .fill(BFColor.surfaceSunken)
+                .frame(width: 280, height: 180)
+                .overlay(ProgressView().controlSize(.small))
+                .accessibilityLabel("Loading \(name)")
+                .task(id: file.cardID) { await loadThumbnail() }
+        case let .loaded(image, url):
+            Button { openFilePreview(url) } label: {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+                    // Clipped at the image's own fitted size, then bounded, so the corners and
+                    // hairline follow the image rather than an empty frame around it.
+                    .clipShape(RoundedRectangle(cornerRadius: BFRadius.card, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: BFRadius.card, style: .continuous)
+                            .strokeBorder(BFColor.hairline, lineWidth: 0.5)
+                    )
+                    .frame(maxWidth: 280, maxHeight: 280, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            .bfPointerHover()
+            .accessibilityLabel("\(name). Opens a preview.")
+        case .failed:
+            // The card below still offers preview and download.
+            EmptyView()
+        }
+    }
+
+    private func loadThumbnail() async {
+        guard let conversationId = chatManager.currentConversation?.id else {
+            thumbnail = .failed
+            return
+        }
+        do {
+            let url = try await chatManager.localFileURL(for: file, conversationId: conversationId)
+            let image = await Task.detached(priority: .userInitiated) {
+                Self.downsampledImage(at: url, maxPixelSize: 280 * 3)
+            }.value
+            thumbnail = image.map { .loaded($0, url) } ?? .failed
+        } catch {
+            thumbnail = .failed
+        }
+    }
+
+    /// Decodes a thumbnail-sized image straight from disk, so a large generated image isn't
+    /// held in memory at full resolution for every message that shows one.
+    nonisolated private static func downsampledImage(at url: URL, maxPixelSize: Int) -> UIImage? {
+        let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions) else { return nil }
+        let options = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+        ] as CFDictionary
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
+        return UIImage(cgImage: cgImage)
     }
 
     private enum Action { case preview, save }

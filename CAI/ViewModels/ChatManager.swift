@@ -1289,6 +1289,7 @@ struct MCPServer: Identifiable, Hashable {
         if isApollo { return "person.fill.viewfinder" }
         if isKB { return "book" }
         if isBlender { return "cube" }
+        if isImage { return "photo" }
         return "brain.head.profile"
     }
 }
