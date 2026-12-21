@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.43.1](https://github.com/bluefunda/cai-ios/compare/v2.43.0...v2.43.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **agents:** treat Blender as a built-in agent so it is connected ([8d1dbb1](https://github.com/bluefunda/cai-ios/commit/8d1dbb1cca4588f794a4c4a22a7ca623d9e2c1b8))
+* **agents:** treat Blender as a built-in agent so it is connected ([3daacab](https://github.com/bluefunda/cai-ios/commit/3daacabb3b5b06ae546b452b63538e3203f93272))
+* **update:** show the Mac update banner as a card under the toolbar ([a9c25ee](https://github.com/bluefunda/cai-ios/commit/a9c25ee2b6bd46b072584fcd7ac73959877058af))
+* **update:** show the Mac update banner as a card under the toolbar ([013d832](https://github.com/bluefunda/cai-ios/commit/013d83227579c12f041f1086d9a9d4cf2bd7ee30))
+
 ## [2.43.0](https://github.com/bluefunda/cai-ios/compare/v2.42.0...v2.43.0) (2026-12-16)
 
 
