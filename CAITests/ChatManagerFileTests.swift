@@ -174,3 +174,38 @@ final class ChatManagerFileTests: XCTestCase {
         XCTAssertTrue(files.isEmpty)
     }
 }
+
+// MARK: - Pasting an image into the composer
+
+private struct StubPasteboard: ImagePasteboard {
+    var hasImages: Bool
+    var image: UIImage?
+}
+
+final class PastedImageTests: XCTestCase {
+    private func solidImage() -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).image { ctx in
+            UIColor.red.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+        }
+    }
+
+    func testImageBecomesJPEGAttachment() throws {
+        let board = StubPasteboard(hasImages: true, image: solidImage())
+        let now = Date(timeIntervalSince1970: 1_766_300_000)
+        let attachment = try XCTUnwrap(PastedImage.attachment(from: board, now: now))
+        XCTAssertEqual(attachment.filename, "pasted-image-1766300000.jpg")
+        XCTAssertEqual(attachment.mimeType, "image/jpeg")
+        XCTAssertEqual(Array(attachment.data.prefix(2)), [0xFF, 0xD8], "bytes must be JPEG to match the label")
+        XCTAssertNotNil(UIImage(data: attachment.data))
+        XCTAssertTrue(PastedImage.isAvailable(on: board))
+    }
+
+    func testNoImageYieldsNothing() {
+        let textOnly = StubPasteboard(hasImages: false, image: nil)
+        XCTAssertNil(PastedImage.attachment(from: textOnly))
+        XCTAssertFalse(PastedImage.isAvailable(on: textOnly))
+        // Claims an image but can't produce one (e.g. an undecodable type).
+        XCTAssertNil(PastedImage.attachment(from: StubPasteboard(hasImages: true, image: nil)))
+    }
+}

@@ -156,6 +156,8 @@ struct ComposerAttachSheet: View {
     let onPickPhoto: (() -> Void)?
     let onPickFile: (() -> Void)?
     let onPickDumpScreenshot: (() -> Void)?
+    /// Attaches the image on the clipboard; the row only shows while there is one.
+    var onPasteImage: (() -> Void)?
     /// Called instead of presenting Settings as a *nested* sheet from within
     /// this one — sheet-on-sheet was unreliable (reported: tapping through
     /// it left the whole app stuck in a loading state). The caller dismisses
@@ -209,6 +211,9 @@ struct ComposerAttachSheet: View {
         List {
             if let pickCamera = onPickCamera {
                 attachRow("Take Photo", icon: "camera", action: pickCamera)
+            }
+            if let pasteImage = onPasteImage, PastedImage.isAvailable() {
+                attachRow("Paste Image", icon: "doc.on.clipboard", action: pasteImage)
             }
             if let pickPhoto = onPickPhoto {
                 attachRow("Photo Library", icon: "photo", action: pickPhoto)
@@ -408,5 +413,46 @@ struct PersonaComposerControl: View {
         .buttonStyle(.plain)
         .accessibilityLabel("SAP Persona: \(currentPersona.label)")
         .accessibilityHint("Choose a different SAP persona for this chat")
+    }
+}
+
+// MARK: - Pasting an image into the composer
+
+/// An image pasted from the clipboard, ready to become the composer's attachment exactly like a
+/// picked photo: JPEG bytes labelled `image/jpeg` (the same conversion ChatView applies to
+/// Photo Library and camera images, so the label always matches the bytes).
+struct PastedImageAttachment: Equatable {
+    let data: Data
+    let filename: String
+    let mimeType: String
+}
+
+/// What the composer reads from the clipboard; UIPasteboard conforms, tests use a stub.
+protocol ImagePasteboard {
+    var hasImages: Bool { get }
+    var image: UIImage? { get }
+}
+
+extension UIPasteboard: ImagePasteboard {}
+
+enum PastedImage {
+    /// Whether the clipboard holds an image. Reading `hasImages` doesn't trigger the system's
+    /// paste-permission prompt, so menus can ask this freely.
+    static func isAvailable(on pasteboard: ImagePasteboard = UIPasteboard.general) -> Bool {
+        pasteboard.hasImages
+    }
+
+    /// The clipboard's image as an attachment, or nil when it holds no (decodable) image.
+    static func attachment(
+        from pasteboard: ImagePasteboard = UIPasteboard.general,
+        now: Date = Date()
+    ) -> PastedImageAttachment? {
+        guard pasteboard.hasImages, let image = pasteboard.image,
+              let jpeg = image.jpegData(compressionQuality: 0.85) else { return nil }
+        return PastedImageAttachment(
+            data: jpeg,
+            filename: "pasted-image-\(Int(now.timeIntervalSince1970)).jpg",
+            mimeType: "image/jpeg"
+        )
     }
 }

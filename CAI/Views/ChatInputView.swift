@@ -35,6 +35,9 @@ struct ChatInputView: View {
     /// nil = file upload feature disabled; non-nil = show the "Decode ST22
     /// Dump" attach option (bluefunda/cai-ios#182).
     var onPickDumpScreenshot: (() -> Void)? = nil
+    /// nil = file upload feature disabled; non-nil = an image pasted into the composer (Cmd+V
+    /// on Mac) or chosen with the attach sheet's "Paste Image" becomes the attachment.
+    var onPasteImage: ((PastedImageAttachment) -> Void)?
     var onMicTap: (() -> Void)? = nil
     var onCancelRecording: (() -> Void)? = nil
     var onConfirmRecording: (() -> Void)? = nil
@@ -201,6 +204,9 @@ struct ChatInputView: View {
                 onPickPhoto: onPickPhoto,
                 onPickFile: onPickFile.map { pick in { pendingAttachAction = pick } },
                 onPickDumpScreenshot: onPickDumpScreenshot,
+                onPasteImage: onPasteImage.map { paste in {
+                    if let attachment = PastedImage.attachment() { paste(attachment) }
+                } },
                 onManageAgents: { pendingManageAgents = true }
             )
         }
@@ -299,7 +305,8 @@ struct ChatInputView: View {
                 MacComposerTextView(
                     text: $text,
                     isFocused: isFocusedMac,
-                    externalUpdateToken: externalUpdateToken
+                    externalUpdateToken: externalUpdateToken,
+                    onPasteImage: onPasteImage
                 ) {
                     guard canSend, !isStreaming else { return }
                     onSend()
