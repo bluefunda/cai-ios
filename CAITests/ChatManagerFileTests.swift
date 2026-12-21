@@ -179,6 +179,8 @@ final class ChatManagerFileTests: XCTestCase {
 
 private struct StubPasteboard: ImagePasteboard {
     var hasImages: Bool
+    var hasStrings = false
+    var hasURLs = false
     var image: UIImage?
 }
 
@@ -207,5 +209,19 @@ final class PastedImageTests: XCTestCase {
         XCTAssertFalse(PastedImage.isAvailable(on: textOnly))
         // Claims an image but can't produce one (e.g. an undecodable type).
         XCTAssertNil(PastedImage.attachment(from: StubPasteboard(hasImages: true, image: nil)))
+    }
+
+    func testTextWithAPictureOfItStaysText() {
+        // Excel/Numbers/Word: the cells' text plus a picture of them.
+        let cells = StubPasteboard(hasImages: true, hasStrings: true, image: solidImage())
+        XCTAssertFalse(PastedImage.isAvailable(on: cells))
+        XCTAssertNil(PastedImage.attachment(from: cells))
+    }
+
+    func testBrowserCopyImageAttaches() {
+        // A browser's "Copy Image": the image plus its URL.
+        let copied = StubPasteboard(hasImages: true, hasStrings: true, hasURLs: true, image: solidImage())
+        XCTAssertTrue(PastedImage.isAvailable(on: copied))
+        XCTAssertNotNil(PastedImage.attachment(from: copied))
     }
 }

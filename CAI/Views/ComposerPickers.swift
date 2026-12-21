@@ -430,16 +430,21 @@ struct PastedImageAttachment: Equatable {
 /// What the composer reads from the clipboard; UIPasteboard conforms, tests use a stub.
 protocol ImagePasteboard {
     var hasImages: Bool { get }
+    var hasStrings: Bool { get }
+    var hasURLs: Bool { get }
     var image: UIImage? { get }
 }
 
 extension UIPasteboard: ImagePasteboard {}
 
 enum PastedImage {
-    /// Whether the clipboard holds an image. Reading `hasImages` doesn't trigger the system's
-    /// paste-permission prompt, so menus can ask this freely.
+    /// Whether a paste should attach the clipboard's image rather than paste text. Copying
+    /// cells or text from Excel, Numbers, Word or Pages also puts a picture of them on the
+    /// clipboard: that stays a text paste. An image wins only when there is no text with it, or
+    /// the text is a URL (a browser's "Copy Image" adds the image's address). The `has…` checks
+    /// don't trigger the system's paste-permission prompt, so menus can ask this freely.
     static func isAvailable(on pasteboard: ImagePasteboard = UIPasteboard.general) -> Bool {
-        pasteboard.hasImages
+        pasteboard.hasImages && (!pasteboard.hasStrings || pasteboard.hasURLs)
     }
 
     /// The clipboard's image as an attachment, or nil when it holds no (decodable) image.
@@ -447,7 +452,7 @@ enum PastedImage {
         from pasteboard: ImagePasteboard = UIPasteboard.general,
         now: Date = Date()
     ) -> PastedImageAttachment? {
-        guard pasteboard.hasImages, let image = pasteboard.image,
+        guard isAvailable(on: pasteboard), let image = pasteboard.image,
               let jpeg = image.jpegData(compressionQuality: 0.85) else { return nil }
         return PastedImageAttachment(
             data: jpeg,
