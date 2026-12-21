@@ -19,6 +19,7 @@ jobs:
   lint:
     name: Lint
     runs-on: macos-15
+    timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +33,9 @@ jobs:
   build-test:
     name: Build & Test (iOS)
     runs-on: xcode-27
+    # A normal run takes ~25 min. Without a limit a stalled runner hangs the job for GitHub's
+    # 6-hour default (a 339-min run on 2026-12-21); fail fast so it can be re-run.
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v4
@@ -124,6 +128,7 @@ jobs:
   build-macos:
     name: Build (macOS / Mac Catalyst)
     runs-on: xcode-27
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
