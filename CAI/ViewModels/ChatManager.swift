@@ -1288,6 +1288,7 @@ struct MCPServer: Identifiable, Hashable {
         if isSalesTracker { return "chart.line.uptrend.xyaxis" }
         if isApollo { return "person.fill.viewfinder" }
         if isKB { return "book" }
+        if isBlender { return "cube" }
         return "brain.head.profile"
     }
 }
