@@ -21,6 +21,28 @@ import UIKit
 /// default text-input pathway and inserts a newline as normal.
 final class ReturnSendingTextView: UITextView {
     var onReturn: (() -> Void)?
+    /// Set when the composer accepts attachments: Cmd+V / Edit > Paste with an image on the
+    /// clipboard attaches it (like a picked photo) instead of pasting nothing. Text pastes
+    /// still go to UITextView as before.
+    var onPasteImage: ((PastedImageAttachment) -> Void)?
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        // UITextView only enables Paste for text; enable it for an image too.
+        if action == #selector(paste(_:)), onPasteImage != nil, PastedImage.isAvailable() {
+            return true
+        }
+        return super.canPerformAction(action, withSender: sender)
+    }
+
+    override func paste(_ sender: Any?) {
+        // An image wins over any text riding along with it (copying an image in a browser
+        // also puts its URL on the clipboard).
+        if let onPasteImage, PastedImage.isAvailable(), let attachment = PastedImage.attachment() {
+            onPasteImage(attachment)
+            return
+        }
+        super.paste(sender)
+    }
 
     override var keyCommands: [UIKeyCommand]? {
         let plainReturn = UIKeyCommand(input: "\r", modifierFlags: [], action: #selector(handlePlainReturn))
@@ -42,6 +64,7 @@ struct MacComposerTextView: UIViewRepresentable {
     // for how this replaces inferring the same thing from "the view lost focus" — that stopped
     // being a reliable signal once the composer started staying focused through send on Mac.
     var externalUpdateToken: Int = 0
+    var onPasteImage: ((PastedImageAttachment) -> Void)?
     let onReturn: () -> Void
 
     // BFFont.body (18pt regular) resolves to this same system font in practice —
@@ -65,6 +88,7 @@ struct MacComposerTextView: UIViewRepresentable {
 
     func updateUIView(_ uiView: ReturnSendingTextView, context: Context) {
         uiView.onReturn = onReturn
+        uiView.onPasteImage = onPasteImage
         // Never write into the view while it's actively being typed into, UNLESS ChatView
         // has bumped externalUpdateToken — an explicit, unambiguous "this text change came
         // from outside the user's own typing" signal (e.g. the composer cleared after

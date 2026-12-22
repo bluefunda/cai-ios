@@ -349,6 +349,9 @@ struct ChatView: View {
                     attachmentIsForDumpDecode = true
                     showPhotoPicker = true
                 } : nil,
+                onPasteImage: BFFeatureFlags.fileUploadEnabled ? { pasted in
+                    Task { await loadAttachment(pasted) }
+                } : nil,
                 onMicTap: startRecording,
                 onCancelRecording: cancelRecording,
                 onConfirmRecording: confirmRecording,
@@ -552,6 +555,14 @@ struct ChatView: View {
         attachmentData = data
         attachmentMIME = "image/jpeg"
         attachmentFilename = "photo_\(Int(Date().timeIntervalSince1970)).jpg"
+        await persistAttachmentLocally()
+    }
+
+    /// A pasted image takes the same path as a picked photo: already JPEG (PastedImage).
+    private func loadAttachment(_ pasted: PastedImageAttachment) async {
+        attachmentData = pasted.data
+        attachmentMIME = pasted.mimeType
+        attachmentFilename = pasted.filename
         await persistAttachmentLocally()
     }
 
