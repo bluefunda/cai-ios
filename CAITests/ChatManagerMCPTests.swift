@@ -249,6 +249,23 @@ final class ChatManagerMCPTests: XCTestCase {
         XCTAssertFalse(kb.isBlender)
     }
 
+    func test_image_isBuiltIn() {
+        let image = MCPServer(
+            id: "12", name: "image-mcp", url: "http://mcp-gateway:3000/image-mcp",
+            description: nil, label: "Image"
+        )
+        XCTAssertTrue(image.isImage)
+        XCTAssertTrue(image.isBuiltIn, "nothing to connect: shown as Included, on in new chats")
+        XCTAssertEqual(image.connectorIconName, "photo")
+        XCTAssertFalse(kb.isImage)
+
+        let lookalike = MCPServer(
+            id: "x", name: "other-mcp", url: "http://x/mcp", description: nil, label: "Image"
+        )
+        XCTAssertFalse(lookalike.isImage, "matched by server name, not label")
+        XCTAssertFalse(lookalike.isBuiltIn)
+    }
+
     func test_kb_allowedOnlyForTRMMembersWithABlueFundaEmail() {
         XCTAssertTrue(MCPServer.isKBAllowed(organizations: ["trm"], email: "dev@bluefunda.com"))
         XCTAssertTrue(MCPServer.isKBAllowed(organizations: ["acme", "trm"], email: "Dev@BlueFunda.com"))
