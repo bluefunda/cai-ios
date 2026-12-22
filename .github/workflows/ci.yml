@@ -15,6 +15,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Xcode used by the build-test and build-macos jobs (see "Select Xcode").
+  XCODE_VERSION: "27.2"
+
 jobs:
   lint:
     name: Lint
@@ -44,9 +48,13 @@ jobs:
         run: |
           # App Store Connect requires the iOS 27 SDK (Xcode 27+) from April 2027 (ITMS-90725).
           # Fail rather than quietly fall back to an older Xcode.
-          XCODE=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
-          if [ -z "$XCODE" ]; then
-            echo "No Xcode 27 on this runner:"; ls -d /Applications/Xcode*.app
+          # Pinned, not "newest Xcode_27*": the image added the Xcode 27.3 Release Candidate
+          # (Xcode_27.3.app is an alias of it) around 2026-12-18, CI picked it up on its own, and
+          # every iOS job has stalled since. The last good runs used 27.2. Bump XCODE_VERSION on
+          # purpose once a final release is on the image and a CI run passes with it.
+          XCODE="/Applications/Xcode_${XCODE_VERSION}.app"
+          if [ ! -d "$XCODE" ]; then
+            echo "Xcode $XCODE_VERSION is not on this runner:"; ls -d /Applications/Xcode*.app
             exit 1
           fi
           sudo xcode-select -s "$XCODE/Contents/Developer"
@@ -163,9 +171,13 @@ jobs:
         run: |
           # App Store Connect requires the iOS 27 SDK (Xcode 27+) from April 2027 (ITMS-90725).
           # Fail rather than quietly fall back to an older Xcode.
-          XCODE=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
-          if [ -z "$XCODE" ]; then
-            echo "No Xcode 27 on this runner:"; ls -d /Applications/Xcode*.app
+          # Pinned, not "newest Xcode_27*": the image added the Xcode 27.3 Release Candidate
+          # (Xcode_27.3.app is an alias of it) around 2026-12-18, CI picked it up on its own, and
+          # every iOS job has stalled since. The last good runs used 27.2. Bump XCODE_VERSION on
+          # purpose once a final release is on the image and a CI run passes with it.
+          XCODE="/Applications/Xcode_${XCODE_VERSION}.app"
+          if [ ! -d "$XCODE" ]; then
+            echo "Xcode $XCODE_VERSION is not on this runner:"; ls -d /Applications/Xcode*.app
             exit 1
           fi
           sudo xcode-select -s "$XCODE/Contents/Developer"
