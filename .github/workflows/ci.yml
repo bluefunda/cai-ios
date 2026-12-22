@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Xcode used by the build-test and build-macos jobs (see "Select Xcode").
+  # Xcode for build-macos (see "Select Xcode"); build-test sets its own.
   XCODE_VERSION: "27.2"
 
 jobs:
@@ -36,7 +36,14 @@ jobs:
 
   build-test:
     name: Build & Test (iOS)
-    runs-on: xcode-27
+    # The tests run on GitHub's standard macOS 26 image, not the xcode-27 pool: since that image's
+    # 2026-12-16 update its VM freezes ~6 min into the tests while the simulator runs (on Xcode
+    # 27.3 RC and 27.2 alike; GitHub can't even cancel the step), though the same tests pass on
+    # a Mac in ~4 min. The app uses no iOS 27-only API; build-macos still compiles against the
+    # iOS 27 SDK on xcode-27, and release builds stay there.
+    runs-on: macos-26
+    env:
+      XCODE_VERSION: "26.6"
     # A normal run takes ~25 min. Without a limit a stalled runner holds the job for GitHub's
     # 6-hour default; the steps below also have their own limits.
     timeout-minutes: 70
@@ -106,6 +113,10 @@ jobs:
 
       - name: Test
         timeout-minutes: 25
+        env:
+          # Flush xcodebuild's output line by line, so a hang shows the test it's in (piped
+          # through tee it's block-buffered, and the last lines were lost when a job was killed).
+          NSUnbufferedIO: "YES"
         run: |
           # Pipe through tee so xcodebuild output is visible in the CI log in real-time.
           # PIPESTATUS[0] gives xcodebuild's exit code (not tee's).
