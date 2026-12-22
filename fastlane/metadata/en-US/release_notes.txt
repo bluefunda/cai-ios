@@ -1,1 +1,5 @@
-This release includes bug fixes and performance improvements.
+New in this release:
+• Paste an image from the clipboard as an attachment
+• Show generated images inline and make Image a built-in agent
+
+Plus bug fixes and performance improvements.
