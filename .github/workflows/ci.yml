@@ -15,10 +15,15 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Xcode for build-macos (see "Select Xcode"); build-test sets its own.
+  XCODE_VERSION: "27.2"
+
 jobs:
   lint:
     name: Lint
     runs-on: macos-15
+    timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v4
@@ -31,7 +36,17 @@ jobs:
 
   build-test:
     name: Build & Test (iOS)
-    runs-on: xcode-27
+    # The tests run on GitHub's standard macOS 26 image, not the xcode-27 pool: since that image's
+    # 2026-12-16 update its VM freezes ~6 min into the tests while the simulator runs (on Xcode
+    # 27.3 RC and 27.2 alike; GitHub can't even cancel the step), though the same tests pass on
+    # a Mac in ~4 min. The app uses no iOS 27-only API; build-macos still compiles against the
+    # iOS 27 SDK on xcode-27, and release builds stay there.
+    runs-on: macos-26
+    env:
+      XCODE_VERSION: "26.6"
+    # A normal run takes ~25 min. Without a limit a stalled runner holds the job for GitHub's
+    # 6-hour default; the steps below also have their own limits.
+    timeout-minutes: 70
 
     steps:
       - uses: actions/checkout@v4
@@ -40,15 +55,19 @@ jobs:
         run: |
           # App Store Connect requires the iOS 27 SDK (Xcode 27+) from April 2027 (ITMS-90725).
           # Fail rather than quietly fall back to an older Xcode.
-          XCODE=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
-          if [ -z "$XCODE" ]; then
-            echo "No Xcode 27 on this runner:"; ls -d /Applications/Xcode*.app
+          # Pinned, not "newest Xcode_27*": the image added the Xcode 27.3 Release Candidate
+          # (Xcode_27.3.app is an alias of it) around 2026-12-18, CI picked it up on its own, and
+          # every iOS job has stalled since. The last good runs used 27.2. Bump XCODE_VERSION on
+          # purpose once a final release is on the image and a CI run passes with it.
+          XCODE="/Applications/Xcode_${XCODE_VERSION}.app"
+          if [ ! -d "$XCODE" ]; then
+            echo "Xcode $XCODE_VERSION is not on this runner:"; ls -d /Applications/Xcode*.app
             exit 1
           fi
           sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
 
-      - name: Prepare simulator
+      - name: Pick simulator
         run: |
           # Any available iPhone simulator — the models differ per Xcode image (Xcode 27's has
           # iPhone 17/18, no iPhone 16). `|| true`: the step runs with `bash -e`, so a grep
@@ -63,6 +82,28 @@ jobs:
           fi
           echo "SIM_UDID=$SIM_UDID" >> $GITHUB_ENV
           echo "Using simulator: $(xcrun simctl list devices available | grep $SIM_UDID)"
+
+      # Compile BEFORE booting the simulator. The hosted runner has 7 GB of RAM: a booted iOS 27
+      # simulator plus a parallel Swift compile ran it out of memory, and the VM froze mid-compile
+      # with no error (2026-12-21: three jobs stalled for hours). The Mac Catalyst job, which
+      # compiles the same code without a simulator, takes ~5 min.
+      - name: Build for testing
+        timeout-minutes: 30
+        run: |
+          xcodebuild \
+            -project CAI.xcodeproj \
+            -scheme CAI \
+            -destination "id=$SIM_UDID" \
+            -configuration Debug \
+            -derivedDataPath /tmp/DerivedData \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            build-for-testing 2>&1 | tee /tmp/xcode-build.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Boot simulator
+        timeout-minutes: 10
+        run: |
           xcrun simctl boot $SIM_UDID 2>/dev/null || true
           # Nested virtualization on GitHub-hosted runners makes simulator boot slower and less
           # predictable than on bare-metal Macs. Starting tests before springboard/daemons are
@@ -70,7 +111,12 @@ jobs:
           # timeout" mid-suite — wait for a real ready signal instead of firing boot and moving on.
           xcrun simctl bootstatus $SIM_UDID -b
 
-      - name: Build & Test
+      - name: Test
+        timeout-minutes: 25
+        env:
+          # Flush xcodebuild's output line by line, so a hang shows the test it's in (piped
+          # through tee it's block-buffered, and the last lines were lost when a job was killed).
+          NSUnbufferedIO: "YES"
         run: |
           # Pipe through tee so xcodebuild output is visible in the CI log in real-time.
           # PIPESTATUS[0] gives xcodebuild's exit code (not tee's).
@@ -83,18 +129,21 @@ jobs:
           # test timeout") with no crash report or assertion behind it — a known class of CI-only
           # flakiness this flag exists specifically to paper over by re-running just the affected
           # test(s) in the same invocation, rather than failing the whole suite.
+          # -test-timeouts-enabled: a single hung test is killed (5 min default, 10 min for UI
+          # tests that ask for more) instead of holding the job until its timeout.
           rm -rf /tmp/TestResults.xcresult
           xcodebuild \
             -project CAI.xcodeproj \
             -scheme CAI \
             -destination "id=$SIM_UDID" \
-            -configuration Debug \
+            -derivedDataPath /tmp/DerivedData \
             -parallel-testing-enabled NO \
             -retry-tests-on-failure \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 300 \
+            -maximum-test-execution-time-allowance 600 \
             -resultBundlePath /tmp/TestResults.xcresult \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            test 2>&1 | tee /tmp/xcode.log
+            test-without-building 2>&1 | tee /tmp/xcode.log
           XCODE_EXIT=${PIPESTATUS[0]}
           # Print a compact summary at the end
           echo "--- Test summary ---"
@@ -124,6 +173,7 @@ jobs:
   build-macos:
     name: Build (macOS / Mac Catalyst)
     runs-on: xcode-27
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v4
@@ -132,9 +182,13 @@ jobs:
         run: |
           # App Store Connect requires the iOS 27 SDK (Xcode 27+) from April 2027 (ITMS-90725).
           # Fail rather than quietly fall back to an older Xcode.
-          XCODE=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
-          if [ -z "$XCODE" ]; then
-            echo "No Xcode 27 on this runner:"; ls -d /Applications/Xcode*.app
+          # Pinned, not "newest Xcode_27*": the image added the Xcode 27.3 Release Candidate
+          # (Xcode_27.3.app is an alias of it) around 2026-12-18, CI picked it up on its own, and
+          # every iOS job has stalled since. The last good runs used 27.2. Bump XCODE_VERSION on
+          # purpose once a final release is on the image and a CI run passes with it.
+          XCODE="/Applications/Xcode_${XCODE_VERSION}.app"
+          if [ ! -d "$XCODE" ]; then
+            echo "Xcode $XCODE_VERSION is not on this runner:"; ls -d /Applications/Xcode*.app
             exit 1
           fi
           sudo xcode-select -s "$XCODE/Contents/Developer"
