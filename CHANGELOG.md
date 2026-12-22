@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.44.0](https://github.com/bluefunda/cai-ios/compare/v2.43.1...v2.44.0) (2026-12-22)
+
+
+### Features
+
+* **chat:** paste an image from the clipboard as an attachment ([9f273d7](https://github.com/bluefunda/cai-ios/commit/9f273d7da6cc20096ca63347557cbd73e23e0381))
+* **chat:** paste an image from the clipboard as an attachment ([993033a](https://github.com/bluefunda/cai-ios/commit/993033adfcf9cd72701839a8dbf454727ec3e036))
+* **chat:** show generated images inline and make Image a built-in agent ([19dc67e](https://github.com/bluefunda/cai-ios/commit/19dc67eca40212ca16a7c9fb6f827c47f1657537))
+* **chat:** show generated images inline and make Image a built-in agent ([1769625](https://github.com/bluefunda/cai-ios/commit/1769625c178f8b1dd51e5ab5de741c08281ed6c6))
+
+
+### Bug Fixes
+
+* **chat:** keep text paste when Office apps put a picture of the text on the clipboard ([f2d7a29](https://github.com/bluefunda/cai-ios/commit/f2d7a29720ce25b03d6e3cb2f8a844e0ccaa4648))
+
 ## [2.43.1](https://github.com/bluefunda/cai-ios/compare/v2.43.0...v2.43.1) (2026-12-21)
 
 
