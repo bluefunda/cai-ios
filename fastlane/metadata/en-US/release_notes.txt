@@ -1,14 +1,1 @@
-New in this release:
-• A cleaner chat box: one row until you tap it, then your model and persona options
-• Chats open without the keyboard popping up
-• An animated mascot while BlueFunda AI is thinking
-• Links in request descriptions and comments now open with a tap
-• First time on Requests, the menu opens to show Projects, Templates and more
-• Rate BlueFunda AI from Settings
-• The "AI responses may be inaccurate" note now lives in Settings → About
-
-Fixes:
-• Picking a chat while a request is open now shows the chat
-• Sign-in no longer gets stuck on a spinner
-
-Plus bug fixes and performance improvements.
+This release includes bug fixes and performance improvements.
