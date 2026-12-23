@@ -225,3 +225,43 @@ final class PastedImageTests: XCTestCase {
         XCTAssertNotNil(PastedImage.attachment(from: copied))
     }
 }
+
+// MARK: - Composer image thumbnail
+
+final class ComposerThumbnailTests: XCTestCase {
+    private func pngData(width: CGFloat, height: CGFloat) -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).pngData { ctx in
+            UIColor.blue.setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        }
+    }
+
+    func testIsImageByMimeOrExtension() {
+        XCTAssertTrue(ComposerThumbnail.isImage(mime: "image/jpeg", filename: nil))
+        XCTAssertTrue(ComposerThumbnail.isImage(mime: "IMAGE/PNG", filename: "x"))
+        XCTAssertTrue(ComposerThumbnail.isImage(mime: nil, filename: "pasted-image-1.HEIC"))
+        XCTAssertTrue(ComposerThumbnail.isImage(mime: "application/octet-stream", filename: "shot.png"))
+        XCTAssertFalse(ComposerThumbnail.isImage(mime: "application/pdf", filename: "report.pdf"))
+        XCTAssertFalse(ComposerThumbnail.isImage(mime: nil, filename: nil))
+    }
+
+    func testThumbnailIsDownscaled() throws {
+        let thumb = try XCTUnwrap(ComposerThumbnail.make(from: pngData(width: 2000, height: 1000)))
+        let longest = max(thumb.size.width * thumb.scale, thumb.size.height * thumb.scale)
+        XCTAssertLessThanOrEqual(longest, CGFloat(ComposerThumbnail.maxPixelSize))
+        XCTAssertGreaterThan(longest, 0)
+        // Aspect ratio is kept (2:1).
+        XCTAssertEqual(thumb.size.width / thumb.size.height, 2, accuracy: 0.05)
+    }
+
+    func testSmallImageIsNotUpscaled() throws {
+        let thumb = try XCTUnwrap(ComposerThumbnail.make(from: pngData(width: 40, height: 40)))
+        XCTAssertEqual(thumb.size.width * thumb.scale, 40, accuracy: 1)
+    }
+
+    func testNonImageDataYieldsNil() {
+        XCTAssertNil(ComposerThumbnail.make(from: Data("not an image".utf8)))
+    }
+}

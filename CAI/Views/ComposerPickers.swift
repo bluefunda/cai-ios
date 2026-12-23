@@ -1,4 +1,5 @@
 import SwiftUI
+import ImageIO
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -459,5 +460,44 @@ enum PastedImage {
             filename: "pasted-image-\(Int(now.timeIntervalSince1970)).jpg",
             mimeType: "image/jpeg"
         )
+    }
+}
+
+// MARK: - Composer image thumbnail
+
+/// The composer shows an attached image as a rounded thumbnail (like a picked photo in
+/// ChatGPT) instead of the file chip. Decoding goes through ImageIO's thumbnail path, so a
+/// 12 MP photo is never decoded at full size, and ChatView runs it off the main thread once
+/// per attachment, not on every render.
+enum ComposerThumbnail {
+    /// Side of the square thumbnail, in points.
+    static let side: CGFloat = 110
+    /// Largest pixel side decoded: the thumbnail at 3x, with a little headroom.
+    static let maxPixelSize = 300
+
+    private static let imageExtensions: Set<String> = [
+        "png", "jpg", "jpeg", "heic", "heif", "gif", "webp", "bmp", "tif", "tiff"
+    ]
+
+    /// Whether the attachment is an image (by MIME type, else by file extension).
+    static func isImage(mime: String?, filename: String?) -> Bool {
+        if let mime, mime.lowercased().hasPrefix("image/") { return true }
+        guard let filename else { return false }
+        return imageExtensions.contains((filename as NSString).pathExtension.lowercased())
+    }
+
+    /// A downscaled image for the thumbnail, or nil when the data isn't a decodable image.
+    static func make(from data: Data, maxPixelSize: Int = maxPixelSize) -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+        ]
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            return nil
+        }
+        return UIImage(cgImage: cgImage)
     }
 }

@@ -396,6 +396,25 @@ final class ComposerUITests: CAIUITests {
         attach("composer-open")
     }
 
+    /// The "+" works on the first tap, before the field was ever focused (Android had a bug
+    /// where the first tap only focused the field and the attach options needed a second tap).
+    @MainActor
+    func testPlusOpensAttachOptionsOnFirstTap() throws {
+        let plus = app.descendants(matching: .any)["composerPlusButton"].firstMatch
+        XCTAssertTrue(plus.waitForExistence(timeout: 15), "composer + button")
+        sleep(2)
+        XCTAssertEqual(app.keyboards.count, 0, "the field was never focused")
+
+        plus.tap()
+        let attachTab = app.descendants(matching: .any)["Attach"].firstMatch
+        let photoRow = app.descendants(matching: .any)["Photo Library"].firstMatch
+        XCTAssertTrue(
+            attachTab.waitForExistence(timeout: 5) || photoRow.waitForExistence(timeout: 1),
+            "the first tap on + opens the attach options"
+        )
+        attach("plus-first-tap")
+    }
+
     @MainActor
     private func attach(_ name: String) {
         let attachment = XCTAttachment(screenshot: app.screenshot())
