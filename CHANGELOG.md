@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.45.0](https://github.com/bluefunda/cai-ios/compare/v2.44.0...v2.45.0) (2026-12-23)
+
+
+### Features
+
+* **chat:** make the composer thumbnail the size of ChatGPT's (110pt, larger remove button) ([d11bf0f](https://github.com/bluefunda/cai-ios/commit/d11bf0f500ded28621e60f0b5d50d892699b5e0a))
+* **chat:** show an attached image as a thumbnail in the composer ([a726d21](https://github.com/bluefunda/cai-ios/commit/a726d2195af4d23d9d2ee879dc93d867e4e2cc60))
+* **chat:** show an attached image as a thumbnail in the composer ([f1e4124](https://github.com/bluefunda/cai-ios/commit/f1e4124d308b189a68fb738bf08dcc3ba241f558))
+
 ## [2.44.0](https://github.com/bluefunda/cai-ios/compare/v2.43.1...v2.44.0) (2026-12-22)
 
 
