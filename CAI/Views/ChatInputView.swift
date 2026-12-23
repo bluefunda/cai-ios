@@ -10,6 +10,8 @@ struct ChatInputView: View {
     @Binding var text: String
     let isStreaming: Bool
     let attachmentFilename: String?
+    /// Set for an image attachment: shown as a rounded thumbnail instead of the file chip.
+    var attachmentImage: UIImage?
     var isFocused: FocusState<Bool>.Binding
     // Mac Catalyst-only mirror of `isFocused`, as a plain (non-FocusState) Binding<Bool> —
     // see MacComposerTextView.swift and ChatView's isInputFocusedMac for why. Defaults to a
@@ -84,46 +86,90 @@ struct ChatInputView: View {
         }
     }
 
+    private func attachmentChipRow(filename: String) -> some View {
+        HStack {
+            HStack(spacing: 8) {
+                Image(systemName: attachmentIcon(for: filename))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white)
+                    .frame(width: 26, height: 26)
+                    .background(
+                        BFColor.primary.gradient,
+                        in: RoundedRectangle(cornerRadius: BFRadius.md, style: .continuous)
+                    )
+                Text(filename)
+                    .font(BFFont.bodySmall)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .foregroundStyle(.primary)
+                Button(action: onClearAttachment) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 18, height: 18)
+                        .background(BFColor.hairline, in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .bfPointerHover()
+                .padding(.leading, 2)
+            }
+            .padding(.leading, 6)
+            .padding(.trailing, 12)
+            .padding(.vertical, 5)
+            .background(BFColor.surfaceSunken, in: Capsule())
+            .overlay(Capsule().strokeBorder(BFColor.hairline, lineWidth: 0.5))
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, BFSpacing._4)
+        .padding(.top, 10)
+        .padding(.bottom, 2)
+    }
+
+    /// An image attachment as a rounded thumbnail with a remove button, like a picked photo
+    /// in ChatGPT; other files keep the chip (attachmentChipRow).
+    private func attachmentThumbnailRow(image: UIImage, filename: String) -> some View {
+        HStack {
+            ZStack(alignment: .topTrailing) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: ComposerThumbnail.side, height: ComposerThumbnail.side)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(BFColor.hairline, lineWidth: 0.5)
+                    )
+                    .accessibilityLabel(Text(filename))
+                Button(action: onClearAttachment) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 22, height: 22)
+                        .background(Color.black.opacity(0.6), in: Circle())
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: 1))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .bfPointerHover()
+                .padding(6)
+                .accessibilityLabel("Remove attachment")
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, BFSpacing._4)
+        .padding(.top, 10)
+        .padding(.bottom, 2)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if let filename = attachmentFilename {
-                HStack {
-                    HStack(spacing: 8) {
-                        Image(systemName: attachmentIcon(for: filename))
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.white)
-                            .frame(width: 26, height: 26)
-                            .background(
-                                BFColor.primary.gradient,
-                                in: RoundedRectangle(cornerRadius: BFRadius.md, style: .continuous)
-                            )
-                        Text(filename)
-                            .font(BFFont.bodySmall)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .foregroundStyle(.primary)
-                        Button(action: onClearAttachment) {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 18, height: 18)
-                                .background(BFColor.hairline, in: Circle())
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .bfPointerHover()
-                        .padding(.leading, 2)
-                    }
-                    .padding(.leading, 6)
-                    .padding(.trailing, 12)
-                    .padding(.vertical, 5)
-                    .background(BFColor.surfaceSunken, in: Capsule())
-                    .overlay(Capsule().strokeBorder(BFColor.hairline, lineWidth: 0.5))
-                    Spacer(minLength: 0)
+                if let image = attachmentImage {
+                    attachmentThumbnailRow(image: image, filename: filename)
+                } else {
+                    attachmentChipRow(filename: filename)
                 }
-                .padding(.horizontal, BFSpacing._4)
-                .padding(.top, 10)
-                .padding(.bottom, 2)
             }
 
             if isRecording {

@@ -52,6 +52,8 @@ struct ChatView: View {
     @State private var attachmentData: Data?
     @State private var attachmentFilename: String?
     @State private var attachmentMIME: String?
+    /// Downscaled preview of an image attachment for the composer (ComposerThumbnail).
+    @State private var attachmentThumbnail: UIImage?
     @State private var attachmentLocalMetadata: StoredFileMetadata?
     @State private var showPhotoPicker = false
     /// Keeps the document-picker delegate alive for the duration of an
@@ -332,6 +334,7 @@ struct ChatView: View {
                 // outlasting a fast/short response that already finished on the wire.
                 isStreaming: chatManager.isStreaming || chatManager.isReconciling || chatManager.isRevealingLastMessage,
                 attachmentFilename: attachmentFilename,
+                attachmentImage: attachmentThumbnail,
                 isFocused: $isInputFocused,
                 isFocusedMac: $isInputFocusedMac,
                 externalUpdateToken: composerExternalUpdateToken,
@@ -361,6 +364,7 @@ struct ChatView: View {
                 personaOptions: chatManager.availablePersonas,
                 onSelectPersona: { chatManager.chatPersonaOverride = $0 }
             )
+            .task(id: attachmentThumbnailKey) { await updateAttachmentThumbnail() }
             .photosPicker(isPresented: $showPhotoPicker, selection: $selectedPhotoItem, matching: .images)
             .onChange(of: selectedPhotoItem) { _, item in
                 Task { await loadAttachment(from: item) }
@@ -556,6 +560,22 @@ struct ChatView: View {
         attachmentMIME = "image/jpeg"
         attachmentFilename = "photo_\(Int(Date().timeIntervalSince1970)).jpg"
         await persistAttachmentLocally()
+    }
+
+    /// Changes when the attachment does, so the thumbnail is decoded once per attachment.
+    private var attachmentThumbnailKey: String {
+        "\(attachmentFilename ?? "")|\(attachmentData?.count ?? 0)"
+    }
+
+    /// Decodes the composer thumbnail off the main thread; nil for non-image attachments.
+    private func updateAttachmentThumbnail() async {
+        attachmentThumbnail = nil
+        guard let data = attachmentData,
+              ComposerThumbnail.isImage(mime: attachmentMIME, filename: attachmentFilename) else { return }
+        let image = await Task.detached(priority: .userInitiated) {
+            ComposerThumbnail.make(from: data)
+        }.value
+        if !Task.isCancelled { attachmentThumbnail = image }
     }
 
     /// A pasted image takes the same path as a picked photo: already JPEG (PastedImage).
