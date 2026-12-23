@@ -471,7 +471,7 @@ enum PastedImage {
 /// per attachment, not on every render.
 enum ComposerThumbnail {
     /// Side of the square thumbnail, in points.
-    static let side: CGFloat = 88
+    static let side: CGFloat = 110
     /// Largest pixel side decoded: the thumbnail at 3x, with a little headroom.
     static let maxPixelSize = 300
 
