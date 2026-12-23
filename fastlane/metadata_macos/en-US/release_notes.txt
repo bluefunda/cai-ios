@@ -1,5 +1,3 @@
 New in this release:
-• Paste an image from the clipboard as an attachment
-• Show generated images inline and make Image a built-in agent
-
-Plus bug fixes and performance improvements.
+• Make the composer thumbnail the size of ChatGPT's (110pt, larger remove button)
+• Show an attached image as a thumbnail in the composer
