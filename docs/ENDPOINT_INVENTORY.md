@@ -184,6 +184,17 @@ services under `CAI/Requests/Services`.
 | POST | `/change-requests/{id}/ai-assessment/reanalyse` | `{}` | 202; 409 `agent_not_running` |
 | POST | `/change-requests/{id}/ai-assessment/questions` | `{question}` | 202 (≤ 2000 characters, 422 otherwise); the answer arrives as a new `question` turn |
 
+### Teams notification channels (admin)
+
+| Method | Path | Body | Description |
+|--------|------|------|-------------|
+| GET | `/notifications/channels` | — | Channels `[{id, name, events, enabled, webhookUrlHint}]`; 403 hides the card |
+| GET | `/notifications/event-types` | — | `[{type, description, available}]` (the app falls back to the six known events) |
+| POST | `/notifications/channels` | `{name, kind: "teams", webhookUrl, events, enabled}` | Adds a channel; the webhook URL is write-only |
+| PATCH | `/notifications/channels/{id}` | any of `{name, webhookUrl, events, enabled}` | Edits or turns a channel on/off (the web uses PATCH) |
+| DELETE | `/notifications/channels/{id}` | — | Deletes a channel |
+| POST | `/notifications/channels/{id}/test` | — | Posts a test card (202) |
+
 ### Messages
 
 | Method | Path | Body | Description |

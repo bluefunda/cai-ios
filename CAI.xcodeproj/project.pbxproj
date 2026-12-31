@@ -62,6 +62,7 @@
 		4914A682C7270196E0947779 /* TipRanker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66E2438BC35D422DCD40A54A /* TipRanker.swift */; };
 		4A09CB10AB3C974C8A9DF529 /* ConversationFilesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7D8A4C36DFA61C4C19035A7 /* ConversationFilesView.swift */; };
 		4A50D8980C8A2A6424CB2CC4 /* ConfigurationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07B2E7E0D2D9AF843702ACB3 /* ConfigurationsView.swift */; };
+		69F8940D52961DA0F1053730 /* TeamsChannelsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4450DD6176D75EF09D90C123 /* TeamsChannelsCard.swift */; };
 		4B4B4A455FBE6EA3542A4BEB /* ShellDestinations.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DF9A31DC88177F33124695B /* ShellDestinations.swift */; };
 		4D14FD181D6E3DBD4B56BFE9 /* ProfileService.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE177166945D78C0581D5026 /* ProfileService.swift */; };
 		4ECE7C2AA00585FB478521EE /* RequestsMockServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = B02D694401BFA79D16270BA4 /* RequestsMockServices.swift */; };
@@ -145,6 +146,7 @@
 		A1A7E5000000000000000003 /* AppRatingPromptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1A7E5000000000000000004 /* AppRatingPromptTests.swift */; };
 		A1F0C0DE0000000000000001 /* LinkifiedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0DE0000000000000002 /* LinkifiedText.swift */; };
 		A1F0C0DE0000000000000003 /* LinkifiedTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0DE0000000000000004 /* LinkifiedTextTests.swift */; };
+		7545841A0F9A3004CA738371 /* TeamsChannelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9176E7C5E23A14EFB265D70 /* TeamsChannelsTests.swift */; };
 		9D25F9A988D7AF84899E1978 /* AIRiskTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 854165206AA272CC42E0062A /* AIRiskTests.swift */; };
 		E543D6CF6A9183CBA751080E /* RequestTimelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 303AA6B367A3B5F2FFA2E30B /* RequestTimelineTests.swift */; };
 		858A4DA76D532D6E38EB968E /* OverviewMetricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34EB636928F8FD9D51611847 /* OverviewMetricsTests.swift */; };
@@ -302,6 +304,7 @@
 		0189A1A949EBA734CACB73C3 /* TipTopic.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TipTopic.swift; sourceTree = "<group>"; };
 		01905164500684B2385FE524 /* ComposerPickers.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ComposerPickers.swift; sourceTree = "<group>"; };
 		07B2E7E0D2D9AF843702ACB3 /* ConfigurationsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Admin/ConfigurationsView.swift; sourceTree = "<group>"; };
+		4450DD6176D75EF09D90C123 /* TeamsChannelsCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Admin/TeamsChannelsCard.swift; sourceTree = "<group>"; };
 		083763CB619B8C86652958E5 /* CommentService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CommentService.swift; sourceTree = "<group>"; };
 		0AA809770CC3CA17B03B5A0D /* OrganizationClaimTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OrganizationClaimTests.swift; sourceTree = "<group>"; };
 		0B5EF4E3C69FDBD241CECEA6 /* TipEngineFileStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TipEngineFileStore.swift; sourceTree = "<group>"; };
@@ -446,6 +449,7 @@
 		A1AB80A803EB4190FA57AC5E /* RequestsSidebarModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RequestsSidebarModels.swift; sourceTree = "<group>"; };
 		A1F0C0DE0000000000000002 /* LinkifiedText.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LinkifiedText.swift; sourceTree = "<group>"; };
 		A1F0C0DE0000000000000004 /* LinkifiedTextTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LinkifiedTextTests.swift; sourceTree = "<group>"; };
+		C9176E7C5E23A14EFB265D70 /* TeamsChannelsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TeamsChannelsTests.swift; sourceTree = "<group>"; };
 		854165206AA272CC42E0062A /* AIRiskTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AIRiskTests.swift; sourceTree = "<group>"; };
 		303AA6B367A3B5F2FFA2E30B /* RequestTimelineTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RequestTimelineTests.swift; sourceTree = "<group>"; };
 		34EB636928F8FD9D51611847 /* OverviewMetricsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OverviewMetricsTests.swift; sourceTree = "<group>"; };
@@ -934,6 +938,7 @@
 				2DE482D87F2CAA36631B2021 /* RequestsAPIClientTests.swift */,
 				7363161AD83D88DCDB80A2DF /* ChangeRequestStatusStyleTests.swift */,
 				A1F0C0DE0000000000000004 /* LinkifiedTextTests.swift */,
+				C9176E7C5E23A14EFB265D70 /* TeamsChannelsTests.swift */,
 				854165206AA272CC42E0062A /* AIRiskTests.swift */,
 				303AA6B367A3B5F2FFA2E30B /* RequestTimelineTests.swift */,
 				34EB636928F8FD9D51611847 /* OverviewMetricsTests.swift */,
@@ -967,6 +972,7 @@
 				4F758DB536FB5866CD9CC472 /* AIRiskPanel.swift */,
 				6804A2A41C1D590AE0B0CB09 /* GitReposView.swift */,
 				07B2E7E0D2D9AF843702ACB3 /* ConfigurationsView.swift */,
+				4450DD6176D75EF09D90C123 /* TeamsChannelsCard.swift */,
 				C3942439B5961FA5D7E1218B /* ManageTeamsView.swift */,
 				21BAD69279E69747C29D1880 /* RequestTemplatesView.swift */,
 				30FC9348ADC335B10C952734 /* UserManagementView.swift */,
@@ -1349,6 +1355,7 @@
 				9FFCFEABECA3EDAF5B613C56 /* AIRiskPanel.swift in Sources */,
 				99B0233274CB349DC07EFB08 /* GitReposView.swift in Sources */,
 				4A50D8980C8A2A6424CB2CC4 /* ConfigurationsView.swift in Sources */,
+				69F8940D52961DA0F1053730 /* TeamsChannelsCard.swift in Sources */,
 				7E552AEEE851FE99A2BA391F /* ManageTeamsView.swift in Sources */,
 				5ABE67C6353EF0E87E6DBDAC /* RequestTemplatesView.swift in Sources */,
 				7A4A8BF2A0C962EBC1F9454A /* UserManagementView.swift in Sources */,
@@ -1422,6 +1429,7 @@
 				6C9B3CBF72F368439987B875 /* RequestsAPIClientTests.swift in Sources */,
 				7CA7325FD8043961054D0508 /* ChangeRequestStatusStyleTests.swift in Sources */,
 				A1F0C0DE0000000000000003 /* LinkifiedTextTests.swift in Sources */,
+				7545841A0F9A3004CA738371 /* TeamsChannelsTests.swift in Sources */,
 				9D25F9A988D7AF84899E1978 /* AIRiskTests.swift in Sources */,
 				E543D6CF6A9183CBA751080E /* RequestTimelineTests.swift in Sources */,
 				858A4DA76D532D6E38EB968E /* OverviewMetricsTests.swift in Sources */,
