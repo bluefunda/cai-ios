@@ -125,10 +125,20 @@ final class RequestsState: ObservableObject {
     func makeNewConversationModel() -> NewConversationViewModel? {
         guard let services else { return nil }
         let adminService = services.adminService
+        let changeRequests = services.changeRequestService
+        let userId = currentUserId
         return NewConversationViewModel(
             messagesService: services.messagesService,
             searchUsers: { _ in try await adminService.allUsers() },
-            currentUserId: currentUserId
+            currentUserId: currentUserId,
+            // `#` in the topic: the user's own requests first, then everyone's.
+            searchRequests: { query in
+                var filter = ChangeRequestFilter(archive: false, limit: 20)
+                if let number = Int(query) { filter.id = String(number) } else { filter.description = query }
+                let all = (try? await changeRequests.listChangeRequests(filter: filter)) ?? []
+                let mine = all.filter { $0.requestedByUserId == userId || $0.assignedToUserId == userId }
+                return Array((mine + all.filter { request in !mine.contains { $0.id == request.id } }).prefix(8))
+            }
         )
     }
 

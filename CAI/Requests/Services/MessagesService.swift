@@ -15,9 +15,27 @@ protocol MessagesServicing {
     /// Starts a conversation with `recipientIds` (the current user is added) and returns
     /// its id. The first message is a separate `send`, as in the web's New message drawer.
     func createConversation(topic: String, recipientIds: [String]) async throws -> String
+    /// `kind` direct (the pair's existing chat comes back), cr (with `changeRequestId`) or group.
+    func createConversation(topic: String, recipientIds: [String], kind: ConversationKind,
+                            changeRequestId: Int?) async throws -> String
+    /// POST /discussions/{id}/clear — hides every message up to now, for this user only.
+    func clearHistory(conversationId: String) async throws
+    /// POST /discussions/{id}/delete — removes the chat from this user's list; a new message
+    /// brings it back.
+    func deleteConversation(conversationId: String) async throws
+    /// GET /discussions/{id}/stream (SSE): yields once per event, ends when the stream does.
+    func events(conversationId: String) -> AsyncThrowingStream<Void, Error>
 }
 
 extension MessagesServicing {
+    func createConversation(topic: String, recipientIds: [String], kind: ConversationKind,
+                            changeRequestId: Int?) async throws -> String {
+        try await createConversation(topic: topic, recipientIds: recipientIds)
+    }
+    func clearHistory(conversationId: String) async throws {}
+    func deleteConversation(conversationId: String) async throws {}
+    func events(conversationId: String) -> AsyncThrowingStream<Void, Error> { AsyncThrowingStream { $0.finish() } }
+
     func send(_ text: String, conversationId: String) async throws {
         try await send(text, attachments: [], conversationId: conversationId)
     }
@@ -73,16 +91,54 @@ struct MessagesService: MessagesServicing {
     }
 
     func createConversation(topic: String, recipientIds: [String]) async throws -> String {
+        try await create(topic: topic, recipientIds: recipientIds, kind: nil, changeRequestId: nil)
+    }
+
+    func createConversation(topic: String, recipientIds: [String], kind: ConversationKind,
+                            changeRequestId: Int?) async throws -> String {
+        try await create(topic: topic, recipientIds: recipientIds, kind: kind, changeRequestId: changeRequestId)
+    }
+
+    private func create(topic: String, recipientIds: [String], kind: ConversationKind?,
+                        changeRequestId: Int?) async throws -> String {
         let userId = try await currentUserId()
         var seen: Set<String> = [userId]
         let body = RQNewConversation(
             userIDs: recipientIds.filter { seen.insert($0).inserted } + [userId],
             creatorId: userId,
             topic: topic,
-            changeRequestId: RQNewConversation.changeRequestId(inTopic: topic)
+            changeRequestId: changeRequestId ?? RQNewConversation.changeRequestId(inTopic: topic),
+            kind: kind?.rawValue
         )
         let created: RQCreatedConversation = try await client.post("/discussions", body: body)
         return created.conversationId
+    }
+
+    func clearHistory(conversationId: String) async throws {
+        let userId = try await currentUserId()
+        try await client.postDiscardingResponse("/discussions/\(conversationId)/clear", body: ["userId": userId])
+    }
+
+    func deleteConversation(conversationId: String) async throws {
+        let userId = try await currentUserId()
+        try await client.postDiscardingResponse("/discussions/\(conversationId)/delete", body: ["userId": userId])
+    }
+
+    func events(conversationId: String) -> AsyncThrowingStream<Void, Error> {
+        let client = client
+        return AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    for try await _ in client.eventStream("/discussions/\(conversationId)/stream") {
+                        continuation.yield(())
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
     }
 
     private func currentUserId() async throws -> String {

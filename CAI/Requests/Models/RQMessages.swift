@@ -77,6 +77,20 @@ struct RQMessage: Identifiable, Decodable, Hashable {
     }
 }
 
+/// What a conversation is (CR 131): a direct chat between two people (opening it again
+/// reopens the pair's chat), a request chat tagged with its change request, or a group.
+enum ConversationKind: String, CaseIterable, Identifiable {
+    case direct, cr, group
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .direct: return "Direct"
+        case .cr: return "Request"
+        case .group: return "Group"
+        }
+    }
+}
+
 struct RQConversation: Identifiable, Decodable, Hashable {
     let id: String
     let topic: String
@@ -84,12 +98,24 @@ struct RQConversation: Identifiable, Decodable, Hashable {
     let lastMessage: RQMessage?
     let participants: [RQParticipant]
     var unreadCount: Int
+    var kind: ConversationKind = .direct
+    /// The change request it's about: the backend's attached request, else a `#123` in the topic.
+    var changeRequestId: Int?
+    var changeRequestNumber: String?
+    var changeRequestTitle: String?
 
     private enum CodingKeys: String, CodingKey {
         case conversationId, legacyConversationId = "ConversationId"
-        case topic, isGroup, participants
+        case topic, isGroup, participants, kind, changeRequestId, legacyChangeRequestId = "ChangeRequestId"
+        case changeRequestInfo
         case lastMessage = "lastMessageInfo"
         case unreadCount = "UnreadMessageCount"
+    }
+
+    private struct ChangeRequestInfo: Decodable {
+        let id: Int?
+        let requestId: String?
+        let shortDescription: String?
     }
 
     init(id: String, topic: String, isGroup: Bool, lastMessage: RQMessage?,
@@ -111,6 +137,34 @@ struct RQConversation: Identifiable, Decodable, Hashable {
         lastMessage = try? c.decode(RQMessage.self, forKey: .lastMessage)
         participants = (try? c.decode([RQParticipant].self, forKey: .participants)) ?? []
         unreadCount = (try? c.decode(Int.self, forKey: .unreadCount)) ?? 0
+        let info = (try? c.decodeIfPresent(ChangeRequestInfo.self, forKey: .changeRequestInfo)) ?? nil
+        changeRequestId = info?.id ?? ((try? c.decodeIfPresent(Int.self, forKey: .changeRequestId)) ?? nil)
+            ?? ((try? c.decodeIfPresent(Int.self, forKey: .legacyChangeRequestId)) ?? nil)
+            ?? RQNewConversation.changeRequestId(inTopic: topic)
+        if let info, let crId = info.id {
+            changeRequestNumber = info.requestId.flatMap { $0.isEmpty ? nil : $0 } ?? String(crId)
+            changeRequestTitle = info.shortDescription.flatMap { $0.isEmpty ? nil : $0 }
+        }
+        let rawKind = (try? c.decodeIfPresent(String.self, forKey: .kind)) ?? nil
+        kind = rawKind.flatMap(ConversationKind.init(rawValue:)) ?? (info?.id != nil ? .cr : isGroup ? .group : .direct)
+    }
+
+    /// A direct chat is the other person's name; a request chat without a topic its request's
+    /// title; a group its topic, else the people in it.
+    func title(excluding userId: String?) -> String {
+        let names = others(excluding: userId).map(\.name).filter { !$0.isEmpty }
+        if kind == .direct, let other = names.first { return other }
+        if kind == .cr, topic.isEmpty, let title = changeRequestTitle { return title }
+        if !topic.isEmpty { return topic }
+        return names.isEmpty ? "Conversation" : names.joined(separator: ", ")
+    }
+
+    func matches(_ query: String) -> Bool {
+        guard !query.isEmpty else { return true }
+        return topic.lowercased().contains(query)
+            || (changeRequestTitle ?? "").lowercased().contains(query)
+            || (changeRequestNumber ?? "").lowercased().contains(query)
+            || participants.contains { $0.name.lowercased().contains(query) }
     }
 
     /// Everyone but the signed-in user, for the row's avatars and title fallback.
@@ -174,6 +228,7 @@ struct RQNewConversation: Encodable {
     let creatorId: String
     let topic: String
     let changeRequestId: Int?
+    var kind: String?
 
     static func changeRequestId(inTopic topic: String) -> Int? {
         guard let match = topic.firstMatch(of: /#(\d+)/) else { return nil }

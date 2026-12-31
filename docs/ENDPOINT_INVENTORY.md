@@ -169,6 +169,17 @@ services under `CAI/Requests/Services`.
 | POST | `/rest/trm/v1/release/hide` | `{changeRequestIds}` | Out of Releases → `{hidden, skipped}` |
 | POST | `/rest/trm/v1/release/unhide` | `{changeRequestIds}` | Back to Ready → `{unhidden, skipped}` |
 
+### Messages
+
+| Method | Path | Body | Description |
+|--------|------|------|-------------|
+| POST | `/discussions` | `{userIDs, creatorId, topic, changeRequestId?, kind: "direct" \| "cr" \| "group"}` | New chat; `direct` answers the pair's existing chat |
+| POST | `/discussions/{id}/clear` | `{userId}` | Clear chat history (for this user only) |
+| POST | `/discussions/{id}/delete` | `{userId}` | Delete chat from this user's list (comes back on a new message) |
+| GET | `/discussions/{id}/stream` | — | Server-sent events while a chat is open; the app polls when it isn't available |
+
+Conversations carry `kind` and `changeRequestInfo {id, requestId, shortDescription}`.
+
 ---
 
 ## Notes
