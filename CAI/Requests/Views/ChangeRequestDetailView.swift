@@ -81,6 +81,8 @@ private struct DetailBody: View {
     @EnvironmentObject private var workspace: WorkspaceStore
     @State private var selectedTab: ChangeRequestDetailTab = .timeline
     @State private var showsFields = true
+    /// The AI risk panel's model, when the backend client can reach the assessment API.
+    @State private var aiRisk: AIRiskViewModel?
     @State private var showEditSheet = false
     @State private var confirmArchive = false
     @State private var confirmDelete = false
@@ -193,7 +195,12 @@ private struct DetailBody: View {
                     await model.refreshQuietly()
                 }
             }
-            .onAppear { showsFields = sizeClass != .compact }
+            .onAppear {
+                showsFields = sizeClass != .compact
+                if aiRisk == nil, let service = state.services?.workflowService as? AIAssessmentServicing {
+                    aiRisk = AIRiskViewModel(changeRequestId: model.changeRequestId, service: service)
+                }
+            }
     }
 
     @ViewBuilder
@@ -238,7 +245,8 @@ private struct DetailBody: View {
                 // The request's fields (and its approval workflow) above the tabs.
                 DisclosureGroup(isExpanded: $showsFields) {
                     DetailsTab(changeRequest: cr, model: model,
-                               canAssign: cr.canEdit(userId: state.currentUserId, roles: workspace.requestsRoles))
+                               canAssign: cr.canEdit(userId: state.currentUserId, roles: workspace.requestsRoles),
+                               aiRisk: aiRisk)
                         .frame(maxHeight: sizeClass == .compact ? 280 : 360)
                 } label: {
                     Text("Details").font(RQFont.label).foregroundStyle(.secondary)
@@ -511,6 +519,7 @@ private struct DetailsTab: View {
     @ObservedObject var model: ChangeRequestDetailViewModel
     /// Whether ✎ / Assign show; otherwise the assignee is read-only.
     let canAssign: Bool
+    var aiRisk: AIRiskViewModel?
     @State private var showAssign = false
 
     private var onAssign: (() -> Void)? { canAssign ? { showAssign = true } : nil }
@@ -520,6 +529,11 @@ private struct DetailsTab: View {
             VStack(alignment: .leading, spacing: BFSpacing._4) {
                 if let workflow = model.workflow, workflow.enforced, !workflow.steps.isEmpty {
                     WorkflowSection(workflow: workflow, model: model, onAssign: onAssign)
+                }
+
+                // Hidden unless the tenant has the AI risk agent enabled.
+                if let aiRisk {
+                    AIRiskPanel(model: aiRisk)
                 }
 
                 if let description = changeRequest.description, !description.isBlank {

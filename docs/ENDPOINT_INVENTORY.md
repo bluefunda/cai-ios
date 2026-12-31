@@ -169,6 +169,14 @@ services under `CAI/Requests/Services`.
 | POST | `/rest/trm/v1/release/hide` | `{changeRequestIds}` | Out of Releases → `{hidden, skipped}` |
 | POST | `/rest/trm/v1/release/unhide` | `{changeRequestIds}` | Back to Ready → `{unhidden, skipped}` |
 
+### AI risk assessment
+
+| Method | Path | Body | Description |
+|--------|------|------|-------------|
+| GET | `/change-requests/{id}/ai-assessment` | — | `{enabled, latest, history}`; the panel is hidden unless `enabled` |
+| POST | `/change-requests/{id}/ai-assessment/reanalyse` | `{}` | 202; 409 `agent_not_running` |
+| POST | `/change-requests/{id}/ai-assessment/questions` | `{question}` | 202 (≤ 2000 characters, 422 otherwise); the answer arrives as a new `question` turn |
+
 ### Messages
 
 | Method | Path | Body | Description |
