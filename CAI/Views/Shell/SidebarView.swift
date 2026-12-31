@@ -49,6 +49,9 @@ struct SidebarView: View {
     var onOpenInboxItem: (InboxItem) -> Void = { _ in }
     /// iPhone: one line above the rows while the Requests drawer intro has it open.
     var introHint: String?
+    /// Plan and members, for an organization admin.
+    var onOpenOrgPlan: (() -> Void)?
+    var onSignOut: (() -> Void)?
 
     private let helpURL = URL(string: "https://docs.bluefunda.com/")!
 
@@ -330,10 +333,22 @@ struct SidebarView: View {
                 onOpenSubscription()
             })
         }
+        if iapManager.canManageOrganization, let onOpenOrgPlan {
+            rows.append(BFDropdownRow("Plan and members", systemImage: "person.2") {
+                closeDrawer()
+                onOpenOrgPlan()
+            })
+        }
         rows.append(BFDropdownRow("Help & Support", systemImage: "questionmark.circle") {
             closeDrawer()
             onOpenURL(helpURL)
         })
+        if let onSignOut {
+            rows.append(BFDropdownRow("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                closeDrawer()
+                onSignOut()
+            })
+        }
         return rows
     }
 

@@ -87,7 +87,7 @@ struct AppShell: View {
     @State private var drawerIntro = RequestsDrawerIntro()
 
     enum AppSheet: String, Identifiable {
-        case settings, subscription, usage
+        case settings, subscription, usage, orgPlan
         var id: String { rawValue }
     }
 
@@ -214,7 +214,9 @@ struct AppShell: View {
             showsInbox: inboxShown,
             onOpenInboxItem: openInboxItem,
             introHint: presentation.isDrawer && drawerIntro.isAutoOpened && workspace.activeSpace == .requests
-                ? RequestsDrawerIntro.hint(for: workspace.availableRequestsDestinations) : nil
+                ? RequestsDrawerIntro.hint(for: workspace.availableRequestsDestinations) : nil,
+            onOpenOrgPlan: { activeSheet = .orgPlan },
+            onSignOut: signOut
         )
     }
 
@@ -235,6 +237,8 @@ struct AppShell: View {
             items: layout.railItems,
             selection: inboxShown ? .notifications : .destination(destination),
             badges: railBadges,
+            moreDestinations: layout.moreDestinations,
+            adminDestinations: layout.adminDestinations,
             onSelect: { item in
                 switch item {
                 case .notifications:
@@ -242,10 +246,23 @@ struct AppShell: View {
                 case .destination(let target):
                     showsInbox = false
                     workspace.navigate(to: target)
+                case .more:
+                    break
                 }
             },
-            onOpenSettings: { activeSheet = .settings }
+            onOpenSettings: { activeSheet = .settings },
+            onOpenOrgPlan: iapManager.canManageOrganization ? { activeSheet = .orgPlan } : nil,
+            onOpenHelp: { safariURL = URL(string: "https://docs.bluefunda.com/") },
+            onSignOut: signOut
         )
+    }
+
+    private func signOut() {
+        Task {
+            await chatManager.disconnect()
+            await PushCenter.shared.disable()
+            await authManager.logout()
+        }
     }
 
     /// Unread counts on the rail: the inbox, and unread direct-message conversations.
@@ -559,6 +576,13 @@ struct AppShell: View {
                 .environment(\.requestsServices, requestsServices)
                 .environment(\.isRequestsAvailable, workspace.isRequestsAvailable)
         case .subscription: SubscriptionView()
+        case .orgPlan:
+            SettingsView(initialCategory: .orgPlan)
+                .environmentObject(authManager)
+                .environmentObject(chatManager)
+                .environmentObject(iapManager)
+                .environment(\.requestsServices, requestsServices)
+                .environment(\.isRequestsAvailable, workspace.isRequestsAvailable)
         case .usage:
             SettingsView(initialCategory: .usage)
                 .environmentObject(authManager)
