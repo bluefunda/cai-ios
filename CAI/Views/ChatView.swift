@@ -796,8 +796,6 @@ struct MessageView: View {
     /// "Create change request…" on an answer, when the Requests space is available (P8).
     @Environment(\.requestBridge) private var requestBridge
     @State private var didCopy = false
-    /// Whether the answer is still typing out; the final face shows once it's done.
-    @State private var isRevealing = false
     /// Mac: the prompt's Copy button shows while the pointer is over the prompt.
     @State private var isHoveringPrompt = false
 
@@ -969,10 +967,7 @@ struct MessageView: View {
                     message: message,
                     isStreaming: isThisMessageStreaming,
                     wasStopped: wasStopped,
-                    onRevealingChanged: { revealing in
-                        isRevealing = revealing
-                        onRevealingChanged(revealing)
-                    }
+                    onRevealingChanged: onRevealingChanged
                 )
                 // Plain text on the page, no card (like claude.ai and ChatGPT): only the user's
                 // prompt sits in a bubble. Lines up with the thinking row above.
@@ -985,10 +980,6 @@ struct MessageView: View {
                 } preview: {
                     MessageMenuPreview(text: message.content)
                 }
-            }
-
-            if !isThisMessageStreaming, !isRevealing, !wasStopped {
-                FinalMoodRow(messageId: message.id)
             }
 
             if let fileMetadata = message.fileMetadata, !fileMetadata.isEmpty {
