@@ -1,3 +1,12 @@
 New in this release:
-• Make the composer thumbnail the size of ChatGPT's (110pt, larger remove button)
-• Show an attached image as a thumbnail in the composer
+• Mascot blinks while thinking, final face, saved List / Board, drop to attach
+• Usage warnings at 75% and 90% and a limit notice with its reset
+• AI risk assessment panel on a request
+• Messages with direct, request and group chats
+• Overview dashboard and a project Overview tab
+• Rail in the web's order with More and a profile menu
+• Releases v2 with Ready, Scheduled, Released and Help
+• Request detail with Timeline, fields above the tabs and Ask AI menu
+• Teams notification channels in Configurations
+• Show the organization's plan and add Plan and members
+• Web parity for releases, overview, request detail, messages and more
