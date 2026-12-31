@@ -18,6 +18,22 @@ final class IAPManager: ObservableObject {
     /// launch and this check completing, before flipping to the correct Pro state — this lets
     /// callers hide the upgrade prompt entirely until the real status is known instead.
     @Published var hasCheckedSubscriptionStatus = false
+    /// The plan from GET /subscription ("free", "pro", "org", …), its source ("org" when an
+    /// organization provides it) and the organization's name.
+    @Published private(set) var planName = "free"
+    @Published private(set) var planSource = ""
+    @Published private(set) var orgName: String?
+    /// Whether the user pays for Pro themselves (App Store or Stripe), even on an org plan.
+    @Published private(set) var ownsStoreSubscription = false
+    /// Whether GET /org/plan answers, so the user may manage the organization's members.
+    @Published private(set) var canManageOrganization = false
+
+    /// The organization provides the plan: no "Upgrade to Pro", ever.
+    var isOrgPlan: Bool { PlanDisplay.isOrgProvided(plan: planName, source: planSource) }
+
+    /// Offer "Upgrade to Pro" only once the status is known, to someone without Pro whose plan
+    /// isn't their organization's.
+    var showsUpgrade: Bool { hasCheckedSubscriptionStatus && !hasActiveSubscription && !isOrgPlan }
 
     /// Injected after init so IAPManager can register purchases with the backend.
     var bffService: BFFAPIService?
@@ -74,11 +90,23 @@ final class IAPManager: ObservableObject {
         guard let bffService else { return }
         do {
             let subscription = try await bffService.fetchSubscription()
-            hasActiveSubscription = subscription.isPro
+            apply(subscription)
         } catch {
             print("[IAPManager] Backend subscription sync failed: \(error)")
         }
         hasCheckedSubscriptionStatus = true
+        canManageOrganization = (try? await bffService.plan()) != nil
+    }
+
+    /// The plan, where it comes from, and whether the user also pays for Pro.
+    func apply(_ subscription: SubscriptionDTO) {
+        planName = subscription.plan
+        planSource = subscription.source
+        orgName = subscription.orgName
+        let ownsStore = PlanDisplay.hasStoreSubscription(subscription)
+        ownsStoreSubscription = ownsStore || (hasActiveSubscription && !PlanDisplay.isOrgProvided(
+            plan: subscription.plan, source: subscription.source))
+        hasActiveSubscription = subscription.isPro
     }
 
     func purchase(_ product: Product) async {

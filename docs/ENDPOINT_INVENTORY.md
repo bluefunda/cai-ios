@@ -108,6 +108,17 @@ Response: array of `{ id, name, provider?, description? }` or wrapped object.
 |--------|------|-------------|
 | GET | `/stripe/subscription` | Current subscription info |
 | GET | `/stripe/plans` | Available plans |
+| GET | `/subscription` | `{plan, source, is_pro, org_name?, stripe?, apple?}`: `source: "org"` with `org_name` when an organization provides the plan |
+
+## Organization admin (Plan and members)
+
+| Method | Path | Body | Description |
+|--------|------|------|-------------|
+| GET | `/org/plan` | — | `{org_id, name, plan, seats, admin_email, members, status, start_date, expiry_date, swaps_left}`; 403 for anyone who may not manage the organization |
+| POST | `/org/members` | `{"email":"..."}` | Adds a member; answers the plan (409 when all seats are used, 429 at the swap limit) |
+| DELETE | `/org/members/{email}` | — | Removes a member (never the admin); answers the plan |
+
+Billing (`/org/portal`, `/org/checkout`) is web only and not called by the app.
 
 ---
 

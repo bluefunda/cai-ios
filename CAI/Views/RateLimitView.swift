@@ -2,6 +2,8 @@ import SwiftUI
 
 struct RateLimitView: View {
     @EnvironmentObject var chatManager: ChatManager
+    @EnvironmentObject var iapManager: IAPManager
+    @EnvironmentObject var authManager: AuthManager
     @State private var isRefreshing = false
     @State private var lastFetchedAt = Date()
 
@@ -99,13 +101,22 @@ struct RateLimitView: View {
                         .font(MacSettingsFont.row)
                         #endif
                     Spacer()
-                    Text(info.planName.capitalized)
+                    Text(Self.planText(info.planName,
+                                       organization: iapManager.orgName ?? authManager.currentUser?.organization))
                         #if targetEnvironment(macCatalyst)
                         .font(MacSettingsFont.caption)
                         #else
                         .font(.caption)
                         #endif
                         .foregroundColor(.secondary)
+                }
+
+                if PlanDisplay.isOrgProvided(plan: info.planName) {
+                    Label("Provided by your organization", systemImage: "building.2")
+                        #if targetEnvironment(macCatalyst)
+                        .font(MacSettingsFont.row)
+                        #endif
+                        .accessibilityIdentifier("usage.orgProvided")
                 }
 
                 if info.isBlocked {
@@ -185,6 +196,11 @@ struct RateLimitView: View {
     // elapsed but no new request has come in yet to roll it forward, so the honest
     // phrasing is that the window resets immediately on next use, not "in" some
     // duration.
+    /// "Org · TRM" for the org plan, else the plan's capitalized name.
+    static func planText(_ plan: String, organization: String?) -> String {
+        plan.lowercased() == "org" ? PlanDisplay.label(plan, organization: organization, withPlan: true) : plan.capitalized
+    }
+
     static func resetPhrase(_ label: String) -> String {
         label == "shortly" ? "Resets shortly" : "Resets in \(label)"
     }

@@ -498,13 +498,36 @@ struct SubscriptionDTO: Codable {
     let plan: String
     let source: String
     let isPro: Bool
-    let stripe: SubscriptionStripeDTO
-    let apple: SubscriptionAppleDTO
+    var stripe: SubscriptionStripeDTO?
+    var apple: SubscriptionAppleDTO?
+    /// The organization's name when the plan comes from one (`source: "org"`).
+    var orgName: String?
 
     enum CodingKeys: String, CodingKey {
         case plan, source
         case isPro = "is_pro"
         case stripe, apple
+        case orgName = "org_name"
+    }
+
+    init(plan: String, source: String, isPro: Bool, stripe: SubscriptionStripeDTO? = nil,
+         apple: SubscriptionAppleDTO? = nil, orgName: String? = nil) {
+        self.plan = plan
+        self.source = source
+        self.isPro = isPro
+        self.stripe = stripe
+        self.apple = apple
+        self.orgName = orgName
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        plan = (try? c.decodeIfPresent(String.self, forKey: .plan)) ?? nil ?? "free"
+        source = (try? c.decodeIfPresent(String.self, forKey: .source)) ?? nil ?? ""
+        isPro = (try? c.decodeIfPresent(Bool.self, forKey: .isPro)) ?? nil ?? false
+        stripe = (try? c.decodeIfPresent(SubscriptionStripeDTO.self, forKey: .stripe)) ?? nil
+        apple = (try? c.decodeIfPresent(SubscriptionAppleDTO.self, forKey: .apple)) ?? nil
+        orgName = ((try? c.decodeIfPresent(String.self, forKey: .orgName)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
     }
 }
 

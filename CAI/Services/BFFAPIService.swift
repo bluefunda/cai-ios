@@ -250,6 +250,24 @@ final class BFFAPIService {
         try await client.get("/subscription")
     }
 
+    // MARK: - Organization admin (Plan and members)
+    // cai-bff's /org/* (the organization is the one in the token; 403 for anyone who may not
+    // manage it). Billing stays on the web.
+
+    func plan() async throws -> OrgPlan {
+        try await client.get("/org/plan")
+    }
+
+    func addMember(_ email: String) async throws -> OrgPlan {
+        try await client.post("/org/members", body: ["email": email])
+    }
+
+    func removeMember(_ email: String) async throws -> OrgPlan {
+        let escaped = email.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(["/", "@", "+"]))
+            ?? email
+        return try await client.delete("/org/members/\(escaped)")
+    }
+
     // MARK: - Greetings
 
     func fetchGreetings() async throws -> GreetingsDTO {
