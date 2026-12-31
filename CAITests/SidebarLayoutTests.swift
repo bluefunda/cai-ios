@@ -66,7 +66,8 @@ final class SidebarLayoutTests: XCTestCase {
         XCTAssertEqual(layout.activeSpace, .requests)
         // No `release-manager` or `admin` role: everything but Releases and the admin pages;
         // SAP Trial and Request Templates are for everyone.
-        XCTAssertEqual(layout.destinations, [.requests(.messages), .requests(.requests), .requests(.projects),
+        XCTAssertEqual(layout.destinations, [.requests(.overview), .requests(.messages), .requests(.requests),
+                                             .requests(.projects),
                                              .requests(.teams), .requests(.git), .requests(.a4h),
                                              .requests(.requestTemplates)])
         XCTAssertEqual(store.currentDestination, .requests(.projects))
@@ -104,7 +105,7 @@ final class SidebarLayoutTests: XCTestCase {
             .destination(.assistant(.chats)), .destination(.requests(.requests)),
             .destination(.assistant(.files)), .destination(.assistant(.agents)),
             .notifications,
-            .destination(.requests(.messages)),
+            .destination(.requests(.overview)), .destination(.requests(.messages)),
             .destination(.requests(.projects)), .destination(.requests(.teams)),
             .destination(.requests(.git)), .destination(.requests(.a4h)),
             .destination(.requests(.requestTemplates))

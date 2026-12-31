@@ -50,6 +50,8 @@ enum AssistantDestination: String, CaseIterable, Identifiable {
 /// WorkspaceStore.availableSpaces. The screens behind these land with the Requests
 /// port; until then each shows a placeholder.
 enum RequestsDestination: String, CaseIterable, Identifiable {
+    /// The dashboard: KPIs, attention, projects, releases (web requests/overview).
+    case overview
     case messages, requests, projects, releases, teams, git
     // SAP ABAP Trial (A4H): open to every Requests member, i.e. any organization.
     case a4h
@@ -62,6 +64,7 @@ enum RequestsDestination: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .overview: return "Overview"
         case .messages: return "Messages"
         case .requests: return "Requests"
         case .projects: return "Projects"
@@ -78,6 +81,7 @@ enum RequestsDestination: String, CaseIterable, Identifiable {
 
     var icon: String {
         switch self {
+        case .overview: return "square.grid.2x2"
         case .messages: return "bubble.left.and.bubble.right"
         case .requests: return "doc.text"
         case .projects: return "folder.badge.gearshape"
@@ -98,7 +102,7 @@ enum RequestsDestination: String, CaseIterable, Identifiable {
         switch self {
         case .releases: return "release-manager"
         case .userManagement, .manageTeams, .configurations: return "admin"
-        case .messages, .requests, .projects, .teams, .git, .a4h, .requestTemplates: return nil
+        case .overview, .messages, .requests, .projects, .teams, .git, .a4h, .requestTemplates: return nil
         }
     }
 

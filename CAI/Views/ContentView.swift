@@ -453,6 +453,8 @@ struct AppShell: View {
         // Several stacks under the split view's detail column broke push navigation and
         // stacked every screen's toolbar at once on Mac Catalyst (trm-ios). State lives
         // in RequestsState, so switching back reconnects instead of refetching.
+        case .requests(.overview):
+            OverviewView(state: requestsState, navigationControl: navigationControl)
         case .requests(.messages):
             MessagesView(state: requestsState, navigationControl: navigationControl)
         case .requests(.requests):

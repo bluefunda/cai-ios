@@ -29,6 +29,7 @@ final class RequestsState: ObservableObject {
     @Published private(set) var teams: TeamsListViewModel?
     @Published private(set) var a4h: A4HSessionViewModel?
     @Published private(set) var messages: MessagesListViewModel?
+    @Published private(set) var overview: OverviewViewModel?
 
     /// The Requests destination's NavigationStack path (change request ids).
     @Published var requestsPath: [String] = []
@@ -84,8 +85,11 @@ final class RequestsState: ObservableObject {
             teams = nil
             a4h = nil
             messages = nil
+            overview = nil
             return
         }
+        overview = OverviewViewModel(changeRequestService: services.changeRequestService,
+                                     projectService: services.projectService, releaseService: services.releaseService)
         changeRequests = ChangeRequestListViewModel(
             service: services.changeRequestService,
             workflowService: services.workflowService,
@@ -234,6 +238,7 @@ final class RequestsState: ObservableObject {
     /// ⌘R and pull-to-refresh: reloads whichever list `destination` shows.
     func refresh(_ destination: RequestsDestination) async {
         switch destination {
+        case .overview: await overview?.load()
         case .requests: await changeRequests?.load()
         case .projects: await projects?.load(forceRefresh: true)
         case .releases: await releases?.load()

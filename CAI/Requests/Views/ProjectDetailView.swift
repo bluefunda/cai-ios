@@ -16,7 +16,7 @@ struct ProjectDetailView: View {
     var body: some View {
         Group {
             if let model = box.model {
-                ProjectDetailBody(model: model, reposModel: box.reposModel, state: state)
+                ProjectDetailBody(model: model, reposModel: box.reposModel, overviewModel: box.overviewModel, state: state)
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -35,6 +35,9 @@ struct ProjectDetailView: View {
             box.reposModel = ProjectReposViewModel(
                 projectId: projectId, service: services.githubService,
                 userId: state.currentUserId, roles: workspace.requestsRoles)
+            box.overviewModel = OverviewViewModel(
+                changeRequestService: services.changeRequestService, projectService: services.projectService,
+                releaseService: services.releaseService, githubService: services.githubService, projectId: projectId)
             box.model = model
             await model.load()
         }
@@ -43,13 +46,21 @@ struct ProjectDetailView: View {
     private final class ViewModelBox: ObservableObject {
         @Published var model: ProjectDetailViewModel?
         @Published var reposModel: ProjectReposViewModel?
+        @Published var overviewModel: OverviewViewModel?
     }
 }
 
 private struct ProjectDetailBody: View {
     @ObservedObject var model: ProjectDetailViewModel
     let reposModel: ProjectReposViewModel?
+    let overviewModel: OverviewViewModel?
     @ObservedObject var state: RequestsState
+    @State private var tab: ProjectTab = .requests
+
+    private enum ProjectTab: String, CaseIterable, Identifiable {
+        case requests = "Requests", overview = "Overview"
+        var id: String { rawValue }
+    }
 
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dismiss) private var dismiss
@@ -85,10 +96,23 @@ private struct ProjectDetailBody: View {
                 .padding(.horizontal, BFSpacing._4)
             }
 
-            ProjectRequestsSection(
-                model: requests,
-                viewMode: sizeClass == .compact ? .list : state.viewMode
-            )
+            if overviewModel != nil, model.project != nil {
+                Picker("Project sections", selection: $tab) {
+                    ForEach(ProjectTab.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, BFSpacing._4)
+                .padding(.vertical, BFSpacing._2)
+                .accessibilityIdentifier("projects.tabs")
+            }
+            if tab == .overview, let overviewModel, let project = model.project {
+                ProjectOverviewSection(model: overviewModel, project: project)
+            } else {
+                ProjectRequestsSection(
+                    model: requests,
+                    viewMode: sizeClass == .compact ? .list : state.viewMode
+                )
+            }
         }
         .navigationTitle(model.project?.name ?? "Project")
         .navigationBarTitleDisplayMode(.inline)
