@@ -100,6 +100,11 @@ Response: array of `{ id, name, provider?, description? }` or wrapped object.
 }
 ```
 
+The chat warns at 75% and 90% of the session (`stats.hourly_tokens_used / hourly_tokens_limit`,
+reset in `stats.hourly_reset_seconds`) or weekly window (reset in `reset_in_seconds`). A refused
+send arrives on the chat stream as `rate_limited`, or as `error` with `period`
+(`hourly`, `weekly`, `org_hourly`, `org_weekly`, `rpm`), `upgrade_required` and `reset_in_seconds`.
+
 ---
 
 ## Stripe / Subscription

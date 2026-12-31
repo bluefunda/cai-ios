@@ -268,20 +268,6 @@ struct ChatView: View {
         } message: {
             Text(voiceInput.error ?? "")
         }
-        .overlay {
-            if chatManager.showRateLimitModal {
-                Color.black.opacity(0.4)
-                    .ignoresSafeArea()
-                    .onTapGesture { chatManager.showRateLimitModal = false }
-                RateLimitModal(
-                    info: chatManager.rateLimit,
-                    period: chatManager.rateLimitEventPeriod,
-                    resetLabel: chatManager.rateLimit?.bindingResetLabel ?? chatManager.rateLimitEventResetLabel,
-                    onClose: { chatManager.showRateLimitModal = false },
-                    onUpgrade: { chatManager.showRateLimitModal = false }
-                )
-            }
-        }
         .environment(\.openFilePreview, FileURLAction { filePreviewURL = $0 })
         .environment(\.saveFile, FileURLAction { fileToSave = FileToSave(url: $0) })
         .quickLookPreview($filePreviewURL)
@@ -289,6 +275,37 @@ struct ChatView: View {
     }
 
     // MARK: - Sub-views
+
+    @State private var dismissedWarningToken = 0
+
+    /// At the limit: the notice (from the refused send, else from the usage); before it, the
+    /// 75% / 90% warning unless closed for this window's reset.
+    @ViewBuilder
+    private var usageNotices: some View {
+        let info = chatManager.rateLimit
+        if info?.isBlocked == true {
+            RateLimitBanner(status: .blocked, percent: 1, resetLabel: "")
+        } else if let notice = chatManager.usageLimitNotice ?? info.flatMap(UsageLimits.notice(from:)) {
+            UsageLimitNoticeView(
+                notice: notice,
+                canUpgrade: authManager.realm == "individual"
+                    && UsageLimits.canUpgrade(notice, planName: info?.planName),
+                showsSwitchToQuick: chatManager.thinkingMode != .quick || chatManager.userPickedModel,
+                onUpgrade: { chatManager.usageNavigation = .upgrade },
+                onSwitchToQuick: { chatManager.selectThinkingMode(.quick) },
+                onViewUsage: { chatManager.usageNavigation = .viewUsage })
+        } else if let info, let warning = UsageLimits.warning(info),
+                  !UsageLimits.isDismissed(warning, userId: authManager.currentUser?.id) {
+            UsageWarningBanner(
+                warning: warning,
+                onViewUsage: { chatManager.usageNavigation = .viewUsage },
+                onDismiss: {
+                    UsageLimits.dismiss(warning, userId: authManager.currentUser?.id)
+                    dismissedWarningToken += 1
+                })
+                .id(dismissedWarningToken)
+        }
+    }
 
     @ViewBuilder
     private var inputArea: some View {
@@ -303,13 +320,7 @@ struct ChatView: View {
                     guard !Task.isCancelled else { return }
                     await chatManager.loadRateLimit()
                 }
-            if let info = chatManager.rateLimit, info.status != .normal {
-                RateLimitBanner(
-                    status: info.status,
-                    percent: max(info.hourlyPercent, info.weeklyPercent),
-                    resetLabel: info.bindingResetLabel
-                )
-            }
+            usageNotices
             if showDumpDecodeBanner {
                 ST22DumpBanner(onDecode: decodeDump)
             }
@@ -338,7 +349,9 @@ struct ChatView: View {
                 isFocused: $isInputFocused,
                 isFocusedMac: $isInputFocusedMac,
                 externalUpdateToken: composerExternalUpdateToken,
-                rateLimitExceeded: chatManager.rateLimit?.status == .exceeded || chatManager.rateLimit?.status == .blocked,
+                // Only a blocked account stops sending: at a usage limit the notice above says
+                // when it resets, and the user can switch to Quick or wait.
+                rateLimitExceeded: chatManager.rateLimit?.status == .blocked,
                 isRecording: voiceInput.isRecording,
                 recordingElapsed: voiceInput.elapsed,
                 onSend: sendMessage,

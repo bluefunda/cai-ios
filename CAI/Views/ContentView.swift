@@ -87,7 +87,7 @@ struct AppShell: View {
     @State private var drawerIntro = RequestsDrawerIntro()
 
     enum AppSheet: String, Identifiable {
-        case settings, subscription
+        case settings, subscription, usage
         var id: String { rawValue }
     }
 
@@ -159,6 +159,12 @@ struct AppShell: View {
             }
         }
         .sheet(item: $activeSheet) { sheet in sheetView(sheet) }
+        // A usage notice's Upgrade (the app's own Pro purchase) or View usage.
+        .onChange(of: chatManager.usageNavigation) { _, target in
+            guard let target else { return }
+            chatManager.usageNavigation = nil
+            activeSheet = target == .upgrade ? .subscription : .usage
+        }
         .sheet(item: $safariURL) { url in SafariView(url: url).ignoresSafeArea() }
         .sheet(isPresented: $showSystems) {
             SystemManagerView(store: systemStore).environmentObject(authManager)
@@ -551,6 +557,13 @@ struct AppShell: View {
                 .environment(\.requestsServices, requestsServices)
                 .environment(\.isRequestsAvailable, workspace.isRequestsAvailable)
         case .subscription: SubscriptionView()
+        case .usage:
+            SettingsView(initialCategory: .usage)
+                .environmentObject(authManager)
+                .environmentObject(chatManager)
+                .environmentObject(iapManager)
+                .environment(\.requestsServices, requestsServices)
+                .environment(\.isRequestsAvailable, workspace.isRequestsAvailable)
         }
     }
 }

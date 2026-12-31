@@ -159,8 +159,10 @@
 		B1000012201BCDEF /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000002201BCDEF /* APIClient.swift */; };
 		B1000013201BCDEF /* Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000003201BCDEF /* Extensions.swift */; };
 		5221AE9A2DE3559A7F4DFAFC /* PlanDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD98CE76F34AD5E745DDFED2 /* PlanDisplay.swift */; };
+		791A6B282CD2AD8CC43A4E9F /* UsageLimits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62237F46A9582A4093173205 /* UsageLimits.swift */; };
 		B1000014201BCDEF /* BFFAPIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000004201BCDEF /* BFFAPIService.swift */; };
 		B1000015201BCDEF /* RateLimitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000005201BCDEF /* RateLimitView.swift */; };
+		E53A75D0CAD4DCC12ABA3726 /* UsageNoticeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F9A7C8B685775067687568B /* UsageNoticeViews.swift */; };
 		B1000016201BCDEF /* StorageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000006201BCDEF /* StorageView.swift */; };
 		B21D7C5FE99EB18B79BFF586 /* LocalFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19352E75D7D0835B6D83375B /* LocalFileStore.swift */; };
 		B6C1197FE2E246019EB66ACB /* ABAPerConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED85EC6F262946AFAEF87FE8 /* ABAPerConnectionView.swift */; };
@@ -446,8 +448,10 @@
 		B1000002201BCDEF /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
 		B1000003201BCDEF /* Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Extensions.swift; sourceTree = "<group>"; };
 		DD98CE76F34AD5E745DDFED2 /* PlanDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanDisplay.swift; sourceTree = "<group>"; };
+		62237F46A9582A4093173205 /* UsageLimits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageLimits.swift; sourceTree = "<group>"; };
 		B1000004201BCDEF /* BFFAPIService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BFFAPIService.swift; sourceTree = "<group>"; };
 		B1000005201BCDEF /* RateLimitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RateLimitView.swift; sourceTree = "<group>"; };
+		2F9A7C8B685775067687568B /* UsageNoticeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageNoticeViews.swift; sourceTree = "<group>"; };
 		B1000006201BCDEF /* StorageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageView.swift; sourceTree = "<group>"; };
 		B355E56C168401FCCF508D76 /* ChatManager+TipEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "ChatManager+TipEngine.swift"; sourceTree = "<group>"; };
 		B50B43032E8649A8BED0E48F /* ODataConnectFormView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ODataConnectFormView.swift; sourceTree = "<group>"; };
@@ -687,6 +691,7 @@
 				A1000015201BCDEF /* SettingsView.swift */,
 				67A53A66E259419989BB3945 /* AgentsListView.swift */,
 				B1000005201BCDEF /* RateLimitView.swift */,
+				2F9A7C8B685775067687568B /* UsageNoticeViews.swift */,
 				B1000006201BCDEF /* StorageView.swift */,
 				C1000007201BCDEF /* MarkdownView.swift */,
 				C1000007201BCDF0 /* PacedMarkdownView.swift */,
@@ -800,6 +805,7 @@
 				B1000002201BCDEF /* APIClient.swift */,
 				B1000003201BCDEF /* Extensions.swift */,
 				DD98CE76F34AD5E745DDFED2 /* PlanDisplay.swift */,
+				62237F46A9582A4093173205 /* UsageLimits.swift */,
 				H1000002201BCDEF /* KeychainStore.swift */,
 				K1000001201BCDEF /* HapticManager.swift */,
 				FF000001201BCDEF /* BFFeatureFlags.swift */,
@@ -1154,9 +1160,11 @@
 				B1000012201BCDEF /* APIClient.swift in Sources */,
 				B1000013201BCDEF /* Extensions.swift in Sources */,
 				5221AE9A2DE3559A7F4DFAFC /* PlanDisplay.swift in Sources */,
+				791A6B282CD2AD8CC43A4E9F /* UsageLimits.swift in Sources */,
 				B1000014201BCDEF /* BFFAPIService.swift in Sources */,
 				A1A7E5000000000000000001 /* AppRatingPrompt.swift in Sources */,
 				B1000015201BCDEF /* RateLimitView.swift in Sources */,
+				E53A75D0CAD4DCC12ABA3726 /* UsageNoticeViews.swift in Sources */,
 				B1000016201BCDEF /* StorageView.swift in Sources */,
 				C1000017201BCDEF /* MarkdownView.swift in Sources */,
 				C1000017201BCDF0 /* PacedMarkdownView.swift in Sources */,

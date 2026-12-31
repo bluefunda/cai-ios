@@ -327,6 +327,9 @@ final class ChatManager: ObservableObject {
     /// this is a background settings-screen refresh, not something that should interrupt chat.
     @Published var rateLimitError: String?
     @Published var showRateLimitModal = false
+    /// A refused send's notice above the composer, and where its buttons asked to go.
+    @Published var usageLimitNotice: UsageLimitNotice?
+    @Published var usageNavigation: UsageNavigation?
     // Fallback data from the rate_limited event itself, used when API call fails
     private(set) var rateLimitEventPeriod: String = "weekly"
     private(set) var rateLimitEventResetLabel: String = ""
@@ -645,7 +648,7 @@ final class ChatManager: ObservableObject {
                     if Task.isCancelled { break }
                     switch event {
                     case .streamStart:
-                        break
+                        usageLimitNotice = nil
 
                     case .chunk(let content, _, _):
                         finalContent += content
@@ -757,13 +760,14 @@ final class ChatManager: ObservableObject {
                         print("[ChatManager] stream error: \(message)")
                         self.error = Self.serverErrorMessage
 
-                    case .rateLimited(let period, let resetLabel):
+                    case .rateLimited(let period, let resetLabel, let resetInSeconds, let message):
                         removeTrailingEmptyAssistantPlaceholder(in: conversation.id)
                         wasRateLimited = true
                         rateLimitEventPeriod = period
                         rateLimitEventResetLabel = resetLabel
-                        // Show modal immediately with event data; API refresh enhances it
-                        showRateLimitModal = true
+                        // Says when it resets; nothing switches on its own.
+                        usageLimitNotice = UsageLimits.notice(period: period, resetInSeconds: resetInSeconds,
+                                                              message: message)
                         Task { await loadRateLimit() }
                     }
                 }

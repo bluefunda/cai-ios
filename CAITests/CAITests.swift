@@ -506,21 +506,19 @@ final class ChatManagerTests: XCTestCase {
         XCTAssertNotNil(chatManager.error)
     }
 
-    func test_rateLimited_setsShowRateLimitModal() async throws {
+    func test_rateLimited_setsTheUsageLimitNotice() async throws {
         mockService.mockEvents = [
-            .rateLimited(period: "monthly", resetLabel: "1d")
+            .rateLimited(period: "hourly", resetLabel: "1h", resetInSeconds: 3600)
         ]
 
         chatManager.newConversation()
         await chatManager.sendMessage("Hello")
         try await waitForStreamingToFinish()
 
-        // Wait briefly for the async loadRateLimit + showRateLimitModal = true
-        let deadline = Date().addingTimeInterval(2)
-        while !chatManager.showRateLimitModal && Date() < deadline {
-            try await Task.sleep(nanoseconds: 50_000_000)
-        }
-        XCTAssertTrue(chatManager.showRateLimitModal)
+        let notice = try XCTUnwrap(chatManager.usageLimitNotice)
+        XCTAssertEqual(notice.kind, .limit)
+        XCTAssertEqual(notice.window, .session)
+        XCTAssertNotNil(notice.resetAt)
     }
 
     func test_rateLimited_doesNotLeaveEmptyErrorMessage() async throws {

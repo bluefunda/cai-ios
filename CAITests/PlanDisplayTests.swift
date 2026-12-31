@@ -109,3 +109,64 @@ final class OrgPlanTests: XCTestCase {
         XCTAssertTrue(model.isForbidden)
     }
 }
+
+final class UsageLimitsTests: XCTestCase {
+    private var calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }()
+    private let locale = Locale(identifier: "en_US")
+
+    private func info(hourly: Int, weekly: Int, hourlyReset: Date? = nil, weeklyReset: Date? = nil) -> RateLimitInfo {
+        RateLimitInfo(planName: "free", hourlyUsed: hourly, hourlyLimit: 100, weeklyUsed: weekly, weeklyLimit: 100,
+                      isBlocked: false, blockReason: nil, resetLabel: "", hourlyResetLabel: "",
+                      hourlyResetsAt: hourlyReset, weeklyResetsAt: weeklyReset)
+    }
+
+    func testWarningLevels() {
+        XCTAssertNil(UsageLimits.warning(info(hourly: 70, weekly: 10)))
+        XCTAssertEqual(UsageLimits.warning(info(hourly: 76, weekly: 10))?.level, 75)
+        let both = UsageLimits.warning(info(hourly: 80, weekly: 91))
+        XCTAssertEqual(both?.kind, .weekly)
+        XCTAssertEqual(both?.level, 90)
+        XCTAssertNil(UsageLimits.warning(info(hourly: 100, weekly: 10)), "at 100% the limit notice shows instead")
+        XCTAssertEqual(UsageLimits.notice(from: info(hourly: 100, weekly: 10))?.window, .session)
+    }
+
+    func testTexts() {
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 12))!
+        let reset = calendar.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 18, minute: 40))!
+        let warning = UsageWarning(kind: .session, percent: 90.6, resetAt: reset, level: 90)
+        XCTAssertEqual(UsageLimits.warningText(warning, now: now, calendar: calendar, locale: locale),
+                       "You've used 90% of this session · resets at 6:40\u{202F}PM")
+        let notice = UsageLimits.notice(period: "hourly", resetInSeconds: 24_000, now: now)
+        XCTAssertEqual(UsageLimits.limitText(notice, now: now, calendar: calendar, locale: locale),
+                       "You've reached your session limit — resets at 6:40\u{202F}PM.")
+        let org = UsageLimits.notice(period: "org_weekly", resetInSeconds: 0, now: now)
+        XCTAssertTrue(UsageLimits.limitText(org, now: now).hasPrefix("Your organization has reached its weekly limit"))
+        XCTAssertEqual(UsageLimits.notice(period: "rpm", resetInSeconds: 0, message: "Slow down").kind, .throttle)
+    }
+
+    func testUpgradeOnlyForFreeAndNeverForOrg() {
+        let limit = UsageLimits.notice(period: "weekly", resetInSeconds: 60)
+        XCTAssertTrue(UsageLimits.canUpgrade(limit, planName: "free"))
+        XCTAssertFalse(UsageLimits.canUpgrade(limit, planName: "pro"))
+        XCTAssertFalse(UsageLimits.canUpgrade(limit, planName: "org"))
+        XCTAssertFalse(UsageLimits.canUpgrade(UsageLimits.notice(period: "org_weekly", resetInSeconds: 60), planName: "free"))
+    }
+
+    func testDismissalHoldsUntilTheNextLevelOrReset() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "usage-tests-\(UUID().uuidString)"))
+        let reset = Date().addingTimeInterval(3600)
+        let at75 = UsageWarning(kind: .weekly, percent: 80, resetAt: reset, level: 75)
+        UsageLimits.dismiss(at75, userId: "u", defaults: defaults)
+        XCTAssertTrue(UsageLimits.isDismissed(at75, userId: "u", defaults: defaults))
+        let shifted = UsageWarning(kind: .weekly, percent: 81, resetAt: reset.addingTimeInterval(30), level: 75)
+        XCTAssertTrue(UsageLimits.isDismissed(shifted, userId: "u", defaults: defaults))
+        XCTAssertFalse(UsageLimits.isDismissed(UsageWarning(kind: .weekly, percent: 91, resetAt: reset, level: 90),
+                                               userId: "u", defaults: defaults))
+        XCTAssertFalse(UsageLimits.isDismissed(UsageWarning(kind: .weekly, percent: 80, resetAt: reset.addingTimeInterval(86400),
+                                                            level: 75), userId: "u", defaults: defaults))
+    }
+}
