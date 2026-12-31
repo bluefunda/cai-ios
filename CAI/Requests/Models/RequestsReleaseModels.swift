@@ -21,11 +21,22 @@ struct RQRelease: Identifiable, Decodable {
     let requestId: String?
     let name: String?
     let description: String?
-    let status: ReleaseStatus
-    let plannedOn: Date?
+    var status: ReleaseStatus
+    var plannedOn: Date?
     /// The request's platforms. Scheduling one that has any also deploys it on the web
     /// (SAP release control, or a Git merge to PRD), which the app doesn't drive yet.
     var platforms: [ChangeRequestPlatform] = []
+    /// Whether every pull request linked to the request is merged. A missing field (an
+    /// older backend) counts as not merged, and the web hides those.
+    var merged: Bool = false
+    /// The versions the release deploys and how far the deploy got, or nil for a release
+    /// that deploys nothing.
+    var deployment: RQDeployment?
+    var projectId: String?
+    var projectName: String?
+    var updatedAt: Date?
+    /// Whether `plannedOn` carries a time. An older release planned for a day only has none.
+    var hasTime: Bool = false
 
     var id: String { changeRequestId }
 
@@ -37,12 +48,22 @@ struct RQRelease: Identifiable, Decodable {
     var title: String {
         name ?? description ?? requestId.map { "Request \($0)" } ?? "Untitled Release"
     }
+
+    /// When it starts: the deploy's start (else plannedOn), with its time; a release planned
+    /// for a day only starts that day.
+    var startsAt: Date? { hasTime ? (deployment?.scheduledFor ?? plannedOn) : plannedOn }
+
+    /// Released, or its deploy finished releasing.
+    var isReleased: Bool { status == .released || deployment?.state == .released }
 }
 
 extension RQRelease {
     private enum CodingKeys: String, CodingKey {
         case changeRequestId, requestId, name, description, status, plannedOn, platform
+        case merged, deployment, projectId, projectName, projectData, updatedAt, createdAt
     }
+
+    private struct ProjectData: Decodable { let name: String? }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -54,12 +75,30 @@ extension RQRelease {
         }
         requestId = ((try? container.decodeIfPresent(String.self, forKey: .requestId)) ?? nil)
             .flatMap { $0.isEmpty ? nil : $0 }
-        name = (try? container.decodeIfPresent(String.self, forKey: .name)) ?? nil
-        description = (try? container.decodeIfPresent(String.self, forKey: .description)) ?? nil
+        name = ((try? container.decodeIfPresent(String.self, forKey: .name)) ?? nil).flatMap { $0.isEmpty ? nil : $0 }
+        description = ((try? container.decodeIfPresent(String.self, forKey: .description)) ?? nil)
+            .flatMap { $0.isEmpty ? nil : $0 }
         let rawStatus = (try? container.decodeIfPresent(String.self, forKey: .status)) ?? nil
         status = ReleaseStatus(raw: rawStatus ?? "")
-        plannedOn = (try? container.decodeIfPresent(Date.self, forKey: .plannedOn)) ?? nil
+        let planned = ReleaseDates.parsePlannedOn((try? container.decodeIfPresent(String.self, forKey: .plannedOn)) ?? nil)
+        plannedOn = planned.date
+        hasTime = planned.hasTime
         platforms = (try? container.decodeIfPresent([ChangeRequestPlatform].self, forKey: .platform)) ?? []
+        merged = (try? container.decodeIfPresent(Bool.self, forKey: .merged)) ?? nil ?? false
+        deployment = (try? container.decodeIfPresent(RQDeployment.self, forKey: .deployment)) ?? nil
+        if let intId = try? container.decode(Int.self, forKey: .projectId) {
+            projectId = String(intId)
+        } else {
+            projectId = ((try? container.decodeIfPresent(String.self, forKey: .projectId)) ?? nil)
+                .flatMap { $0.isEmpty ? nil : $0 }
+        }
+        projectName = ((try? container.decodeIfPresent(String.self, forKey: .projectName)) ?? nil)
+            .flatMap { $0.isEmpty ? nil : $0 }
+            ?? ((try? container.decodeIfPresent(ProjectData.self, forKey: .projectData)) ?? nil)?.name
+        func date(_ key: CodingKeys) -> Date? {
+            ReleaseDates.valid(((try? container.decodeIfPresent(String.self, forKey: key)) ?? nil).flatMap(Date.fromISO8601))
+        }
+        updatedAt = date(.updatedAt) ?? date(.createdAt)
     }
 
     // Fixtures/tests construct RQRelease via the compiler-synthesized memberwise init (the
@@ -273,19 +312,23 @@ struct CustomReleasePayload: Encodable, Equatable {
     }
 }
 
-/// POST /release (schedule) and PUT /release (move to another date), as the web's release
-/// board sends them on drop: `plannedOn` is the day's local midnight as an ISO string.
+/// POST /release (schedule) and PUT /release (move to another time). `plannedOn` is the
+/// moment the release starts, RFC3339 in UTC (09:00 in India on Dec 31 ->
+/// "2026-12-31T03:30:00Z"); the backend starts it then. `deploy` also deploys the picked
+/// versions; nil for a date-only release.
 struct ReleaseSchedulePayload: Encodable, Equatable {
     let changeRequestId: Int
     let description: String
     let plannedOn: String
     var createdBy: String?
     var updatedBy: String?
+    var deploy: ReleaseDeployPayload?
 
-    static func plannedOn(_ day: Date, calendar: Calendar = .current) -> String {
+    static func plannedOn(_ moment: Date) -> String {
         let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.string(from: calendar.startOfDay(for: day))
+        formatter.formatOptions = [.withInternetDateTime]
+        formatter.timeZone = TimeZone(identifier: "UTC")
+        return formatter.string(from: moment)
     }
 }
 
@@ -296,6 +339,8 @@ enum ReleaseStatus: Hashable {
     case inProgress
     case released
     case error
+    /// Hidden from Releases (never released): kept out of every tab.
+    case skipped
     case other(String)
 
     init(raw: String) {
@@ -307,7 +352,8 @@ enum ReleaseStatus: Hashable {
         case "planned": self = .planned
         case "inprogress", "progress": self = .inProgress
         case "released": self = .released
-        case "error": self = .error
+        case "error", "failed": self = .error
+        case "skipped": self = .skipped
         default: self = .other(raw)
         }
     }
@@ -318,6 +364,7 @@ enum ReleaseStatus: Hashable {
         case .inProgress: return "In Progress"
         case .released: return "Released"
         case .error: return "Error"
+        case .skipped: return "Hidden"
         case .other(let raw): return raw.isBlank ? "Unknown" : raw.capitalized
         }
     }
@@ -328,6 +375,7 @@ enum ReleaseStatus: Hashable {
         case .inProgress: return "arrow.triangle.2.circlepath"
         case .released: return "checkmark.circle.fill"
         case .error: return "exclamationmark.triangle.fill"
+        case .skipped: return "eye.slash"
         case .other: return "questionmark.circle"
         }
     }

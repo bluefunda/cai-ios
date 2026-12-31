@@ -68,6 +68,8 @@ struct ChangeRequestFilter {
     /// CHANGE_REQUEST_PAGE_SIZE.
     var limit: Int? = 50
     var offset: Int?
+    /// Only requests whose linked pull requests are all merged; an older backend ignores it.
+    var merged: Bool?
 
     var queryItems: [URLQueryItem] {
         var items: [URLQueryItem] = []
@@ -82,6 +84,7 @@ struct ChangeRequestFilter {
         if let projectId, !projectId.isEmpty { items.append(URLQueryItem(name: "projectId", value: projectId)) }
         if let limit, limit > 0 { items.append(URLQueryItem(name: "limit", value: String(limit))) }
         if let offset, offset > 0 { items.append(URLQueryItem(name: "offset", value: String(offset))) }
+        if merged == true { items.append(URLQueryItem(name: "merged", value: "true")) }
         return items
     }
 }

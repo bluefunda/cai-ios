@@ -133,6 +133,28 @@ Response: array of `{ id, name, provider?, description? }` or wrapped object.
 
 ---
 
+## BlueRequests (`https://api.bluefunda.com/requests`)
+
+Same bearer token. `/rest/trm/v1/...` goes to trm-backend-go; other paths go through trm-bff.
+Only the endpoints added for web parity are listed here; the rest are documented in the
+services under `CAI/Requests/Services`.
+
+### Releases
+
+| Method | Path | Body / Query | Description |
+|--------|------|--------------|-------------|
+| GET | `/rest/trm/v1/change-request` | `status=completed&merged=true&limit&offset` | Ready to release: completed requests whose pull requests are all merged (paged) |
+| GET | `/rest/trm/v1/release` | — | Every release, with `merged`, `projectId`, `projectName` and `deployment {state, attempt, reason, scheduledFor, items[{repoFullName, tag, state, error}], updatedAt}` |
+| POST | `/rest/trm/v1/release` | `{changeRequestId, description, plannedOn (RFC3339 UTC), createdBy, deploy?: {items: [{repoFullName, tag}], allowDowngrade}}` | Release now or schedule |
+| PUT | `/rest/trm/v1/release` | `{changeRequestId, description, plannedOn, updatedBy, deploy?}` | Reschedule |
+| GET | `/rest/trm/v1/release/versions` | `changeRequestId` | `{repos: [{repoFullName, releases: [{tag, latest, includesCR, firstWithCR}], firstWithCR, error?}]}` |
+| POST | `/rest/trm/v1/release/retry` | `changeRequestId` (query) | A failed deploy again, with its versions |
+| POST | `/rest/trm/v1/release/mark-released` | `{changeRequestIds, note}` | Released without deploying → `{marked, skipped: [{id, reason}]}` (≤ 200 ids per call) |
+| POST | `/rest/trm/v1/release/hide` | `{changeRequestIds}` | Out of Releases → `{hidden, skipped}` |
+| POST | `/rest/trm/v1/release/unhide` | `{changeRequestIds}` | Back to Ready → `{unhidden, skipped}` |
+
+---
+
 ## Notes
 
 - All endpoints require `Authorization: Bearer {token}` except `/health`.

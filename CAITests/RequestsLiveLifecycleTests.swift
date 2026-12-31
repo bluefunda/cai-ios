@@ -115,24 +115,26 @@ final class RequestsLiveLifecycleTests: XCTestCase {
         await detail.setStatus(.completed)
         XCTAssertNil(detail.error)
 
-        let releases = ReleasesListViewModel(service: ReleaseService(client: client),
-                                             changeRequestService: changeRequests, currentUserId: Self.me)
+        let service = ReleaseService(client: client)
+        let releases = ReleasesListViewModel(service: service, changeRequestService: changeRequests, currentUserId: Self.me)
         await releases.load()
         XCTAssertNil(releases.error)
-        let ready = try XCTUnwrap(releases.readyToSchedule.first { $0.id == created.id }, "completed and not released")
+        let completed = try await changeRequests.changeRequest(id: created.id)
 
         let day = Calendar.current.date(byAdding: .day, value: 3, to: Date())!
-        let scheduleError = await releases.schedule(ready, on: day)
+        let scheduleError = await releases.schedule(.request(completed), at: day)
         XCTAssertNil(scheduleError)
-        XCTAssertFalse(releases.readyToSchedule.contains { $0.id == created.id }, "no longer waiting")
-        var release = try XCTUnwrap(releases.sections.flatMap(\.releases).first { $0.changeRequestId == created.id })
+        XCTAssertFalse(releases.ready.contains { $0.id == created.id }, "no longer waiting")
+        var listed = try await service.listReleases(limit: nil)
+        var release = try XCTUnwrap(listed.first { $0.changeRequestId == created.id })
         XCTAssertEqual(release.status, .planned)
         XCTAssertEqual(release.plannedOn.map { Calendar.current.startOfDay(for: $0) }, Calendar.current.startOfDay(for: day))
 
         let later = Calendar.current.date(byAdding: .day, value: 7, to: Date())!
-        let moveError = await releases.reschedule(release, to: later)
+        let moveError = await releases.schedule(.release(release), at: later)
         XCTAssertNil(moveError)
-        release = try XCTUnwrap(releases.sections.flatMap(\.releases).first { $0.changeRequestId == created.id })
+        listed = try await service.listReleases(limit: nil)
+        release = try XCTUnwrap(listed.first { $0.changeRequestId == created.id })
         XCTAssertEqual(release.plannedOn.map { Calendar.current.startOfDay(for: $0) }, Calendar.current.startOfDay(for: later))
     }
 

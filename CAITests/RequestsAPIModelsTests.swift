@@ -464,12 +464,12 @@ final class RequestsAPIModelsTests: XCTestCase {
         XCTAssertEqual(response.releases[1].status, .released)
     }
 
-    func testReleaseDateIsTheDaysLocalMidnight() {
+    func testReleaseStartIsTheMomentInUTC() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Kolkata")!
-        let afternoon = calendar.date(from: DateComponents(year: 2026, month: 11, day: 7, hour: 15))!
-        XCTAssertEqual(ReleaseSchedulePayload.plannedOn(afternoon, calendar: calendar), "2026-11-06T18:30:00.000Z",
-                       "moment().startOf('day').toISOString(), as the web's columns are keyed")
+        let morning = calendar.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 9))!
+        XCTAssertEqual(ReleaseSchedulePayload.plannedOn(morning), "2026-12-31T03:30:00Z",
+                       "09:00 in India on Dec 31, as the backend starts it")
     }
 
     // MARK: Release settings
