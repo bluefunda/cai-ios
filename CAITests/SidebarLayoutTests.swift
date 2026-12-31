@@ -66,7 +66,8 @@ final class SidebarLayoutTests: XCTestCase {
         XCTAssertEqual(layout.activeSpace, .requests)
         // No `release-manager` or `admin` role: everything but Releases and the admin pages;
         // SAP Trial and Request Templates are for everyone.
-        XCTAssertEqual(layout.destinations, [.requests(.messages), .requests(.requests), .requests(.projects),
+        XCTAssertEqual(layout.destinations, [.requests(.overview), .requests(.messages), .requests(.requests),
+                                             .requests(.projects),
                                              .requests(.teams), .requests(.git), .requests(.a4h),
                                              .requests(.requestTemplates)])
         XCTAssertEqual(store.currentDestination, .requests(.projects))
@@ -100,15 +101,23 @@ final class SidebarLayoutTests: XCTestCase {
         let member = SidebarLayout(workspace: makeStore(flag: true, organizations: ["acme"]))
         // No release-manager or admin role: Releases and the admin pages are left out.
         // Requests comes second, right after Assistant, as on the web.
+        // As the web's rail: Assistant, Overview, Requests, Projects, (Releases,) Templates,
+        // Messages; the rest under More.
         XCTAssertEqual(member.railItems, [
-            .destination(.assistant(.chats)), .destination(.requests(.requests)),
-            .destination(.assistant(.files)), .destination(.assistant(.agents)),
-            .notifications,
-            .destination(.requests(.messages)),
-            .destination(.requests(.projects)), .destination(.requests(.teams)),
-            .destination(.requests(.git)), .destination(.requests(.a4h)),
-            .destination(.requests(.requestTemplates))
+            .destination(.assistant(.chats)), .destination(.requests(.overview)),
+            .destination(.requests(.requests)), .destination(.requests(.projects)),
+            .destination(.requests(.requestTemplates)), .destination(.requests(.messages)),
+            .notifications, .more
         ])
+        XCTAssertEqual(member.moreDestinations, [
+            .assistant(.files), .assistant(.agents), .requests(.teams), .requests(.git), .requests(.a4h)
+        ])
+        XCTAssertTrue(member.adminDestinations.isEmpty)
+        let admin = SidebarLayout(workspace: makeStore(flag: true, organizations: ["acme"],
+                                                       requestsRoles: ["admin", "release-manager"]))
+        XCTAssertTrue(admin.railItems.contains(.destination(.requests(.releases))))
+        XCTAssertEqual(admin.adminDestinations, [.requests(.userManagement), .requests(.manageTeams),
+                                                 .requests(.configurations)])
     }
 
     /// Request Templates is back for every Requests member (the web's Templates rail item):
@@ -130,7 +139,7 @@ final class SidebarLayoutTests: XCTestCase {
         let admin = SidebarLayout(workspace: makeStore(flag: true, organizations: ["trm"],
                                                        requestsRoles: ["admin", "release-manager"]))
         XCTAssertTrue(admin.railItems.contains(.destination(.requests(.releases))))
-        XCTAssertTrue(admin.railItems.contains(.destination(.requests(.configurations))))
+        XCTAssertTrue(admin.adminDestinations.contains(.requests(.configurations)), "admin pages are under More")
 
         let personal = SidebarLayout(workspace: makeStore(flag: true, organizations: []))
         XCTAssertEqual(personal.railItems, [.destination(.assistant(.chats)), .destination(.assistant(.files)),

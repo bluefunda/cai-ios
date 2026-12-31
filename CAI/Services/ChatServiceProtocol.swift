@@ -190,7 +190,9 @@ enum ChatEvent {
     case heartbeat(sessionId: String, chunks: Int, contentLength: Int)
     /// `mood`: the mascot's face for a failed turn — always "sad" from the BFF stream.
     case error(message: String, details: String?, mood: String? = nil)
-    case rateLimited(period: String, resetLabel: String)
+    /// A send refused for a usage limit: the router's `rate_limited`, or cai-mcp-go's pre-send
+    /// rejection (`error` with `period` / `upgrade_required`). `message` is the server's text.
+    case rateLimited(period: String, resetLabel: String, resetInSeconds: Int = 0, message: String = "")
     /// Real-time status of a backend tool-use step (bluefunda/cai-ios#310),
     /// e.g. "Searching the knowledge base…" — only emitted when the backend
     /// actually runs a tool for this turn, never fabricated client-side.

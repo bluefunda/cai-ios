@@ -24,10 +24,33 @@ final class MessagesListViewModel: ObservableObject {
 
     var filteredConversations: [RQConversation] {
         let query = searchText.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !query.isEmpty else { return conversations }
-        return conversations.filter { conversation in
-            conversation.topic.lowercased().contains(query)
-                || conversation.participants.contains { $0.name.lowercased().contains(query) }
+        return conversations.filter { $0.matches(query) }
+    }
+
+    // MARK: Row actions (···)
+
+    func markRead(_ conversation: RQConversation) async {
+        clearUnread(conversationId: conversation.id)
+        try? await service.markSeen(conversationId: conversation.id)
+    }
+
+    /// Hides every message up to now, for this user only; the others keep theirs.
+    func clearHistory(_ conversation: RQConversation) async {
+        do {
+            try await service.clearHistory(conversationId: conversation.id)
+            await refreshQuietly()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// Removes the chat from this user's list; a new message brings it back.
+    func delete(_ conversation: RQConversation) async {
+        do {
+            try await service.deleteConversation(conversationId: conversation.id)
+            conversations.removeAll { $0.id == conversation.id }
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 
@@ -97,8 +120,16 @@ final class NewConversationViewModel: ObservableObject {
     @Published var searchText = ""
     @Published private(set) var matches: [RQAdminUser] = []
     @Published private(set) var recipients: [RQAdminUser] = []
-    @Published var topic = ""
+    @Published var topic = "" {
+        didSet { refreshRequestMatches() }
+    }
     @Published var message = ""
+    /// Direct (one person; the pair's existing chat reopens), Request or Group.
+    @Published var kind: ConversationKind = .direct
+    /// The change request a Request chat is about.
+    @Published private(set) var changeRequest: ChangeRequest?
+    /// Requests matching the text after `#` in the topic: the user's own first.
+    @Published private(set) var requestMatches: [ChangeRequest] = []
     @Published private(set) var isSearching = false
     @Published private(set) var isSending = false
     @Published var error: String?
@@ -114,17 +145,62 @@ final class NewConversationViewModel: ObservableObject {
     private var everyone: [RQAdminUser]?
     static let matchLimit = 50
 
+    private let searchRequests: ((String) async -> [ChangeRequest])?
+    private var requestSearch: Task<Void, Never>?
+
     init(messagesService: MessagesServicing,
          searchUsers: @escaping (String) async throws -> [RQAdminUser],
-         currentUserId: String?) {
+         currentUserId: String?,
+         searchRequests: ((String) async -> [ChangeRequest])? = nil) {
         self.messagesService = messagesService
         self.searchUsers = searchUsers
         self.currentUserId = currentUserId
+        self.searchRequests = searchRequests
     }
 
     var canSend: Bool {
         !isSending && !recipients.isEmpty
             && !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (kind != .direct || recipients.count == 1)
+            && (kind != .cr || linkedRequestId != nil)
+    }
+
+    /// The picked request, else a `#123` typed in the topic.
+    var linkedRequestId: Int? {
+        changeRequest.flatMap { Int($0.id) } ?? RQNewConversation.changeRequestId(inTopic: topic)
+    }
+
+    /// The text after the last `#` while it isn't a request number yet.
+    nonisolated static func hashQuery(in topic: String) -> String? {
+        guard let range = topic.range(of: "#", options: .backwards) else { return nil }
+        let query = String(topic[range.upperBound...])
+        guard !query.contains(" "), Int(query) == nil else { return nil }
+        return query
+    }
+
+    private func refreshRequestMatches() {
+        requestSearch?.cancel()
+        guard let searchRequests, let query = Self.hashQuery(in: topic) else {
+            requestMatches = []
+            return
+        }
+        requestSearch = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard !Task.isCancelled else { return }
+            let found = await searchRequests(query)
+            guard !Task.isCancelled else { return }
+            self?.requestMatches = found
+        }
+    }
+
+    /// Attaches a request picked from the `#` suggestions: the `#query` becomes `#<id>`.
+    func attach(_ request: ChangeRequest) {
+        changeRequest = request
+        if let range = topic.range(of: "#", options: .backwards) {
+            topic = String(topic[..<range.lowerBound]) + "#\(request.id)"
+        }
+        if kind == .direct { kind = .cr }
+        requestMatches = []
     }
 
     /// Active users whose name or email contains `searchText` (everyone when it's empty),
@@ -184,7 +260,9 @@ final class NewConversationViewModel: ObservableObject {
             } else {
                 conversationId = try await messagesService.createConversation(
                     topic: title.isEmpty ? String(text.prefix(80)) : title,
-                    recipientIds: recipients.map(\.id)
+                    recipientIds: recipients.map(\.id),
+                    kind: kind,
+                    changeRequestId: kind == .cr ? linkedRequestId : nil
                 )
                 createdConversationId = conversationId
             }
@@ -293,6 +371,28 @@ final class ConversationViewModel: ObservableObject {
     }
 
     /// New messages since the latest one shown — after sending, and while the screen is open.
+    /// Follows the conversation's live stream, fetching the latest messages on each event.
+    /// Returns when the stream ends or fails (the screen then polls).
+    func listen() async {
+        do {
+            for try await _ in service.events(conversationId: conversation.id) {
+                await refreshLatest()
+            }
+        } catch {
+            // Dropped or not available: polling takes over.
+        }
+    }
+
+    /// Whether a message starts a run from its sender: the name and avatar show only on the
+    /// first of consecutive messages from one person within five minutes.
+    func startsGroup(at index: Int) -> Bool {
+        guard index > 0, index < messages.count else { return true }
+        let previous = messages[index - 1], message = messages[index]
+        guard previous.senderId == message.senderId else { return true }
+        guard let before = previous.createdAt, let now = message.createdAt else { return false }
+        return now.timeIntervalSince(before) > 300
+    }
+
     func refreshLatest() async {
         guard let page = try? await service.messages(conversationId: conversation.id, before: nil,
                                                     batchSize: Self.batchSize) else { return }

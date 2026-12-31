@@ -1,9 +1,8 @@
 import Foundation
 
 // MARK: - Release Service
-// Read-only, grouped-by-planned-date list — a deliberate reimagining of trm web's
-// drag-and-drop Kanban board (releaseHome.js) for a mobile v1, not a port of it. See
-// RequestsModels.swift's RQRelease doc comment for the endpoint-choice caveat.
+// The web's Releases v2 (apiCalls/requests/releaseApis.js): releases, the versions a
+// release can deploy, retry, and the bulk Mark as released / Hide / Unhide calls.
 
 protocol ReleaseServicing {
     func listReleases(limit: Int?) async throws -> [RQRelease]
@@ -15,6 +14,16 @@ protocol ReleaseServicing {
     func saveReleaseCycle(_ payload: ReleaseCyclePayload) async throws
     func customReleases() async throws -> [RQCustomRelease]
     func addCustomRelease(_ payload: CustomReleasePayload) async throws
+    /// GET /rest/trm/v1/release/versions — the versions each repo of a request can be released at.
+    func versions(changeRequestId: Int) async throws -> [RQVersionRepo]
+    /// POST /rest/trm/v1/release/retry — a failed deploy again, with the versions it had.
+    func retry(changeRequestId: Int) async throws
+    /// POST /rest/trm/v1/release/mark-released — released without deploying (at most 200 ids).
+    func markReleased(_ ids: [Int], note: String) async throws -> ReleaseBulkResponse
+    /// POST /rest/trm/v1/release/hide — out of Releases without releasing (at most 200 ids).
+    func hide(_ ids: [Int]) async throws -> ReleaseBulkResponse
+    /// POST /rest/trm/v1/release/unhide — hidden requests back to Ready (at most 200 ids).
+    func unhide(_ ids: [Int]) async throws -> ReleaseBulkResponse
 }
 
 struct ReleaseService: ReleaseServicing {
@@ -56,5 +65,29 @@ struct ReleaseService: ReleaseServicing {
 
     func addCustomRelease(_ payload: CustomReleasePayload) async throws {
         try await client.postDiscardingResponse("/rest/trm/v1/custom-release", body: payload)
+    }
+
+    func versions(changeRequestId: Int) async throws -> [RQVersionRepo] {
+        let response: ReleaseVersionsResponse = try await client.get(
+            "/rest/trm/v1/release/versions",
+            queryItems: [URLQueryItem(name: "changeRequestId", value: String(changeRequestId))])
+        return response.repos
+    }
+
+    func retry(changeRequestId: Int) async throws {
+        try await client.postDiscardingResponse("/rest/trm/v1/release/retry?changeRequestId=\(changeRequestId)",
+                                                body: [String: String]())
+    }
+
+    func markReleased(_ ids: [Int], note: String) async throws -> ReleaseBulkResponse {
+        try await client.post("/rest/trm/v1/release/mark-released", body: ReleaseMarkPayload(changeRequestIds: ids, note: note))
+    }
+
+    func hide(_ ids: [Int]) async throws -> ReleaseBulkResponse {
+        try await client.post("/rest/trm/v1/release/hide", body: ReleaseIdsPayload(changeRequestIds: ids))
+    }
+
+    func unhide(_ ids: [Int]) async throws -> ReleaseBulkResponse {
+        try await client.post("/rest/trm/v1/release/unhide", body: ReleaseIdsPayload(changeRequestIds: ids))
     }
 }

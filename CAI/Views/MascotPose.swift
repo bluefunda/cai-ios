@@ -229,9 +229,12 @@ private struct MascotFrame {
             return MascotFrame(
                 scale: 1.0853, float: 14, amp: 3,
                 ringL: Spot(-109.0, 13.51, 70.74), ringR: Spot(40.25, 12.6, 70.74),
-                eyeL: Eye(x: -104.86, y: 23.18, size: 56.3, lid: -1),
-                eyeR: Eye(x: 38.33, y: 21.61, size: 56.3, lid: -1),
-                shineL: nil, shineR: nil,
+                // Eyes open, glancing up (the shine sits high), so a long think reads as
+                // attentive rather than asleep; MascotView blinks them now and then.
+                eyeL: Eye(x: -104.86, y: 13.18, size: 56.3, lid: 0),
+                eyeR: Eye(x: 38.33, y: 11.61, size: 56.3, lid: 0),
+                shineL: Shine(x: -96.06, y: -9.82, d: 15.4, isTear: false),
+                shineR: Shine(x: 47.13, y: -11.39, d: 15.4, isTear: false),
                 browL: Brow(x: -90.39, y: -89.42, w: 76, r: 9.5, t: 11.0),
                 browR: Brow(x: 21.37, y: -104.62, w: 76, r: -9.9, t: 5.1),
                 mouth: Mouth(x: -37.32, y: 96.34, w: 38.3, r: 2.9, oh: nil),
@@ -261,6 +264,19 @@ private struct MascotFrame {
 /// The mascot's timing: one float for the whole character and one bounce per part, at fixed
 /// periods so switching expression never restarts a cycle (mascot.scss).
 enum MascotMotion {
+    /// The thinking face blinks every 3.8 s: the pupils squash to 10% around 95% of the cycle.
+    static let blinkPeriod: TimeInterval = 3.8
+
+    static func blinkScale(at time: TimeInterval) -> CGFloat {
+        let phase = (time.truncatingRemainder(dividingBy: blinkPeriod) + blinkPeriod)
+            .truncatingRemainder(dividingBy: blinkPeriod) / blinkPeriod
+        switch phase {
+        case 0.92..<0.95: return 1 - 0.9 * CGFloat((phase - 0.92) / 0.03)
+        case 0.95..<1: return 0.1 + 0.9 * CGFloat((phase - 0.95) / 0.05)
+        default: return 1
+        }
+    }
+
     /// The parts, in drawing order, with how much of the bounce each carries and how far out of
     /// phase it runs: the differences are what open and close the gaps between the shapes.
     enum Part: CaseIterable {
@@ -358,5 +374,35 @@ enum MascotMotion {
             if coord(t, x1, x2) < x { low = t } else { high = t }
         }
         return coord(t, y1, y2)
+    }
+}
+
+// MARK: - Final face
+
+/// How an answer ended (cai-llm-router's stream_end `mood`), shown under the finished answer
+/// for `holdDuration` once it has finished typing, as the web's FinalMood. Only a fresh answer
+/// (ended within a minute) shows it, so a chat reopened later shows nothing.
+@MainActor
+final class FinalMoodStore: ObservableObject {
+    static let shared = FinalMoodStore()
+    static let holdDuration: TimeInterval = 2
+    static let freshness: TimeInterval = 60
+
+    struct Entry: Equatable {
+        let mood: MascotMood
+        let endedAt: Date
+    }
+
+    @Published private(set) var entries: [String: Entry] = [:]
+
+    func record(_ mood: String?, messageId: String, at date: Date = Date()) {
+        guard let mood = MascotMood(mood) else { return }
+        entries[messageId] = Entry(mood: mood, endedAt: date)
+    }
+
+    /// The final face for a message, while its answer is fresh.
+    func mood(for messageId: String, now: Date = Date()) -> MascotMood? {
+        guard let entry = entries[messageId], now.timeIntervalSince(entry.endedAt) < Self.freshness else { return nil }
+        return entry.mood
     }
 }

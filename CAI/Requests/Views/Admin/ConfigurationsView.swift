@@ -66,6 +66,11 @@ private struct ConfigurationsScreen: View {
                 }
                 if let workflowSettings { workflowCard(workflowSettings) }
 
+                // Hidden when the caller can't manage Teams channels.
+                if let client = (context.service as? AdminService)?.client {
+                    TeamsChannelsCard(service: TeamsChannelsService(client: client))
+                }
+
                 ConfigCard(title: "Systems", icon: "server.rack", count: systems.count) {
                     if systems.isEmpty {
                         ConfigEmpty(text: "No SAP systems yet. They're added on the web.")

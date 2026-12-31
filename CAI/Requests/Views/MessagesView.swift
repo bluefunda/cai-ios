@@ -41,6 +41,8 @@ struct MessagesView: View {
 }
 
 private struct MessagesListScreen: View {
+    @State private var pendingDelete: RQConversation?
+    @State private var pendingClear: RQConversation?
     @ObservedObject var state: RequestsState
     @ObservedObject var model: MessagesListViewModel
     let navigationControl: ShellNavigationControl
@@ -85,6 +87,32 @@ private struct MessagesListScreen: View {
                 }
             }
         }
+        .confirmationDialog("Clear chat history?", isPresented: Binding(
+            get: { pendingClear != nil }, set: { if !$0 { pendingClear = nil } }
+        ), titleVisibility: .visible, presenting: pendingClear) { conversation in
+            Button("Clear", role: .destructive) { Task { await model.clearHistory(conversation) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("The messages so far are hidden for you only. The others keep theirs.")
+        }
+        .confirmationDialog("Delete chat?", isPresented: Binding(
+            get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }
+        ), titleVisibility: .visible, presenting: pendingDelete) { conversation in
+            Button("Delete", role: .destructive) { Task { await model.delete(conversation) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("It's removed from your list only, and comes back if someone sends a new message.")
+        }
+    }
+
+    /// The row's ··· actions (CR 131).
+    @ViewBuilder
+    private func rowActions(_ conversation: RQConversation) -> some View {
+        if conversation.unreadCount > 0 {
+            Button("Mark as read", systemImage: "envelope.open") { Task { await model.markRead(conversation) } }
+        }
+        Button("Clear chat history", systemImage: "eraser") { pendingClear = conversation }
+        Button("Delete chat", systemImage: "trash", role: .destructive) { pendingDelete = conversation }
     }
 
     @ViewBuilder
@@ -118,6 +146,14 @@ private struct MessagesListScreen: View {
                     }
                     .listRowBackground(BFColor.surfaceCanvas)
                     .listRowSeparatorTint(BFColor.hairline)
+                    .contextMenu { rowActions(conversation) }
+                    .swipeActions(edge: .trailing) {
+                        Button("Delete", role: .destructive) { pendingDelete = conversation }
+                        if conversation.unreadCount > 0 {
+                            Button("Mark as read") { Task { await model.markRead(conversation) } }
+                                .tint(BFColor.primary)
+                        }
+                    }
                 }
             }
             .listStyle(.plain)
@@ -132,11 +168,7 @@ private struct MessageThreadRow: View {
 
     private var others: [RQParticipant] { conversation.others(excluding: currentUserId) }
 
-    private var title: String {
-        if !conversation.topic.isEmpty { return conversation.topic }
-        let names = others.map(\.name).filter { !$0.isEmpty }
-        return names.isEmpty ? "Conversation" : names.joined(separator: ", ")
-    }
+    private var title: String { conversation.title(excluding: currentUserId) }
 
     var body: some View {
         HStack(spacing: BFSpacing._3) {
@@ -147,6 +179,17 @@ private struct MessageThreadRow: View {
                         .font(RQFont.rowTitle)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
+                    if conversation.kind == .cr, let number = conversation.changeRequestNumber
+                        ?? conversation.changeRequestId.map({ "CR \($0)" }) {
+                        Text(number)
+                            .font(RQFont.pill)
+                            .foregroundStyle(BFColor.statusBlueText)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(BFColor.statusBlueFill, in: Capsule())
+                    } else if conversation.kind == .group {
+                        Image(systemName: "person.3").font(.caption).foregroundStyle(.secondary)
+                    }
                     Spacer(minLength: BFSpacing._2)
                     if let date = conversation.lastMessage?.createdAt {
                         Text(date.relativeDescription)
@@ -202,6 +245,19 @@ private struct NewConversationView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Picker("Kind", selection: $model.kind) {
+                        ForEach(ConversationKind.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("messages.new.kind")
+                } footer: {
+                    switch model.kind {
+                    case .direct: Text("A chat with one person. If you already have one, it opens again.")
+                    case .cr: Text("A chat about a change request. Type # in the topic to pick one.")
+                    case .group: Text("A chat with several people.")
+                    }
+                }
                 Section("To") {
                     ForEach(model.recipients) { user in
                         HStack(spacing: BFSpacing._3) {
@@ -243,8 +299,22 @@ private struct NewConversationView: View {
                 Section {
                     TextField("Topic (optional)", text: $model.topic)
                         .onSubmit(sendNew)
+                    ForEach(model.requestMatches) { request in
+                        Button { model.attach(request) } label: {
+                            HStack(spacing: BFSpacing._2) {
+                                Text(request.requestNumber).font(RQFont.number).foregroundStyle(.secondary)
+                                Text(request.title).font(RQFont.body).foregroundStyle(.primary).lineLimit(1)
+                            }
+                        }
+                        .accessibilityIdentifier("messages.new.requestMatch")
+                    }
+                    if let request = model.changeRequest {
+                        Label("\(request.requestNumber) \(request.title)", systemImage: "link")
+                            .font(RQFont.meta)
+                            .foregroundStyle(.secondary)
+                    }
                 } footer: {
-                    Text("Add #123 to link change request 123.")
+                    Text("Type # to attach a change request: yours first, then a search.")
                 }
 
                 Section("Message") {
@@ -301,11 +371,7 @@ private struct MessageThreadScreen: View {
 
     private var others: [RQParticipant] { model.conversation.others(excluding: model.currentUserId) }
 
-    private var title: String {
-        if !model.conversation.topic.isEmpty { return model.conversation.topic }
-        let names = others.map(\.name).filter { !$0.isEmpty }
-        return names.isEmpty ? "Conversation" : names.joined(separator: ", ")
-    }
+    private var title: String { model.conversation.title(excluding: model.currentUserId) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -318,6 +384,8 @@ private struct MessageThreadScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await model.load()
+            // Live while the stream lasts; polling when it isn't available or drops.
+            await model.listen()
             while !Task.isCancelled {
                 try? await Task.sleep(for: Self.refreshInterval)
                 guard !Task.isCancelled else { break }
@@ -376,8 +444,9 @@ private struct MessageThreadScreen: View {
                     if let error = model.error {
                         InlineErrorBanner(message: error) { Task { await model.load() } }
                     }
-                    ForEach(model.messages) { message in
-                        MessageBubble(message: message, isMine: model.isMine(message)) { attachment in
+                    ForEach(Array(model.messages.enumerated()), id: \.element.id) { index, message in
+                        MessageBubble(message: message, isMine: model.isMine(message),
+                                      showsSender: model.startsGroup(at: index)) { attachment in
                             open(attachment)
                         }
                         .id(message.id)
@@ -507,15 +576,19 @@ private struct MessageThreadScreen: View {
 private struct MessageBubble: View {
     let message: RQMessage
     let isMine: Bool
+    /// The first of consecutive messages from one sender shows their name and avatar.
+    var showsSender = true
     let onOpen: (RQAttachment) -> Void
 
     var body: some View {
         HStack(alignment: .bottom, spacing: BFSpacing._2) {
-            if isMine { Spacer(minLength: 48) } else {
+            if isMine { Spacer(minLength: 48) } else if showsSender {
                 RQAvatar(urlString: message.sender?.profileImage, size: 24)
+            } else {
+                Color.clear.frame(width: 24, height: 1)
             }
             VStack(alignment: isMine ? .trailing : .leading, spacing: 4) {
-                if !isMine, let name = message.sender?.name, !name.isEmpty {
+                if !isMine, showsSender, let name = message.sender?.name, !name.isEmpty {
                     Text(name).font(RQFont.meta).foregroundStyle(.secondary)
                 }
                 if !message.text.isEmpty {

@@ -25,6 +25,7 @@ struct SubscriptionView: View {
 /// flat Settings -> Subscription navigation instead of pushing through an extra screen.
 struct SubscriptionContent: View {
     @EnvironmentObject var iapManager: IAPManager
+    @EnvironmentObject var authManager: AuthManager
     @Environment(\.openURL) private var openURL
 
     @State private var selectedProductID: String = "com.bluefunda.ai.pro.yearly"
@@ -40,13 +41,15 @@ struct SubscriptionContent: View {
 
     var body: some View {
         Group {
-            if iapManager.hasActiveSubscription {
+            if iapManager.isOrgPlan {
+                orgPlanView
+            } else if iapManager.hasActiveSubscription {
                 subscribedView
             } else {
                 upgradeView
             }
         }
-        .navigationTitle(iapManager.hasActiveSubscription ? "Your Plan" : "Upgrade to Pro")
+        .navigationTitle(iapManager.isOrgPlan || iapManager.hasActiveSubscription ? "Your Plan" : "Upgrade to Pro")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             // Re-checks on every visit instead of relying solely on the app-level
@@ -152,6 +155,83 @@ struct SubscriptionContent: View {
             .padding(.bottom, 40)
         }
     }
+
+    // MARK: - Organization plan
+
+    /// The organization provides the plan: never "Upgrade to Pro". Manage Subscription only
+    /// when the user also pays for Pro themselves, so they can stop it in the App Store.
+    private var orgPlanView: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            VStack(spacing: 20) {
+                ZStack {
+                    Circle()
+                        .fill(BFColor.primary.opacity(0.12))
+                        .frame(width: badgeSize, height: badgeSize)
+                    Image(systemName: "building.2")
+                        .font(.system(size: badgeIconSize))
+                        .foregroundStyle(BFColor.primary)
+                }
+                Text(PlanDisplay.orgPlanTitle(iapManager.orgName ?? authManagerOrganization))
+                    #if targetEnvironment(macCatalyst)
+                    .font(MacSettingsFont.pageHeader)
+                    #else
+                    .font(BFFont.h4)
+                    #endif
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+                Text("Provided by your organization")
+                    #if targetEnvironment(macCatalyst)
+                    .font(MacSettingsFont.row)
+                    #else
+                    .font(BFFont.body)
+                    #endif
+                    .foregroundStyle(BFColor.textTertiary)
+                if iapManager.canManageOrganization, let bff = iapManager.bffService {
+                    NavigationLink {
+                        OrgPlanView(service: bff)
+                    } label: {
+                        Label("Plan and members", systemImage: "person.2")
+                    }
+                    .buttonStyle(.bordered)
+                    .bfPointerHover()
+                    .accessibilityIdentifier("subscription.orgPlan")
+                }
+            }
+            Spacer()
+            if iapManager.ownsStoreSubscription {
+                Text("Your organization covers you, so you can cancel your own subscription.")
+                    #if targetEnvironment(macCatalyst)
+                    .font(MacSettingsFont.secondary)
+                    #else
+                    .font(BFFont.bodySmall)
+                    #endif
+                    .foregroundStyle(BFColor.textTertiary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+                    .padding(.bottom, 12)
+                Button {
+                    if let url = URL(string: "itms-apps://apps.apple.com/account/subscriptions") {
+                        openURL(url)
+                    }
+                } label: {
+                    Label("Manage Subscription", systemImage: "arrow.up.right")
+                        .frame(maxWidth: .infinity)
+                        .frame(height: buttonHeight)
+                        .background(Color(.systemGray6), in: RoundedRectangle(cornerRadius: 12))
+                        .foregroundStyle(.primary)
+                        .contentShape(RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+                .bfPointerHover()
+                .padding(.horizontal, 24)
+                .padding(.bottom, 40)
+            }
+        }
+    }
+
+    /// The token's organization claim, when the subscription check names none.
+    private var authManagerOrganization: String? { authManager.currentUser?.organization }
 
     // MARK: - Upgrade flow
 

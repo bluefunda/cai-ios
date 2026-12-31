@@ -15,6 +15,13 @@ protocol ProfileServicing {
     func uploadProfileImage(_ jpeg: Data, userId: String) async throws -> String
     /// Saves the picture's URL on the profile; "" removes it.
     func setProfileImage(_ url: String, userId: String) async throws
+    /// Saves the List / Board choice ("list" / "board") on the profile.
+    func saveViewMode(_ mode: String, userId: String) async throws
+}
+
+extension ProfileServicing {
+    /// Services without profile preferences (fixtures) keep the choice on the device only.
+    func saveViewMode(_ mode: String, userId: String) async throws {}
 }
 
 /// POST /profileImageUpload's answer, as the gateway wraps it: {"file": [{"url": …}]}.
@@ -57,6 +64,10 @@ struct ProfileService: ProfileServicing {
 
     func setProfileImage(_ url: String, userId: String) async throws {
         try await update(UpdateUserRequest(updatedBy: userId, profileImage: url), userId: userId)
+    }
+
+    func saveViewMode(_ mode: String, userId: String) async throws {
+        try await update(UpdateUserRequest(updatedBy: userId, preferences: ["viewMode": mode]), userId: userId)
     }
 
     /// The file store answers with its internal port (https://host:9000/…); the web

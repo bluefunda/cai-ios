@@ -84,17 +84,20 @@ enum RequestsFixtures {
         RQRelease(
             changeRequestId: "32", requestId: "CR-1042", name: "Reporting query fix",
             description: nil, status: ReleaseStatus(raw: "planned"),
-            plannedOn: Date().addingTimeInterval(86400 * 2)
+            plannedOn: Date().addingTimeInterval(86400 * 2), merged: true,
+            deployment: RQDeployment(state: .scheduled, scheduledFor: Date().addingTimeInterval(86400 * 2),
+                                     items: [RQDeployItem(repoFullName: "bluefunda/cai-bff", tag: "v1.1.0")]),
+            projectId: "1", projectName: "Finance", hasTime: true
         ),
         RQRelease(
             changeRequestId: "31", requestId: "CR-1041", name: "TLS cert rotation",
             description: nil, status: ReleaseStatus(raw: "inprogress"),
-            plannedOn: Date().addingTimeInterval(86400 * 2)
+            plannedOn: Date().addingTimeInterval(86400 * 2), merged: true
         ),
         RQRelease(
             changeRequestId: "29", requestId: "CR-1030", name: "Archive stale records",
             description: nil, status: ReleaseStatus(raw: "released"),
-            plannedOn: Date().addingTimeInterval(-86400 * 3)
+            plannedOn: Date().addingTimeInterval(-86400 * 3), merged: true
         )
     ]
 
@@ -280,6 +283,16 @@ struct FixtureReleaseService: ReleaseServicing {
     func saveReleaseCycle(_ payload: ReleaseCyclePayload) async throws {}
     func customReleases() async throws -> [RQCustomRelease] { [] }
     func addCustomRelease(_ payload: CustomReleasePayload) async throws {}
+    func versions(changeRequestId: Int) async throws -> [RQVersionRepo] {
+        [RQVersionRepo(repoFullName: "bluefunda/cai-bff",
+                       releases: [RQRepoVersion(tag: "v1.2.0", latest: true), RQRepoVersion(tag: "v1.1.0", firstWithCR: true),
+                                  RQRepoVersion(tag: "v1.0.0")],
+                       firstWithCR: "v1.1.0")]
+    }
+    func retry(changeRequestId: Int) async throws {}
+    func markReleased(_ ids: [Int], note: String) async throws -> ReleaseBulkResponse { ReleaseBulkResponse(done: ids, skipped: []) }
+    func hide(_ ids: [Int]) async throws -> ReleaseBulkResponse { ReleaseBulkResponse(done: ids, skipped: []) }
+    func unhide(_ ids: [Int]) async throws -> ReleaseBulkResponse { ReleaseBulkResponse(done: ids, skipped: []) }
 }
 
 struct FixtureInboxService: InboxServicing {

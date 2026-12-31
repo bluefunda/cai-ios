@@ -49,6 +49,9 @@ struct SidebarView: View {
     var onOpenInboxItem: (InboxItem) -> Void = { _ in }
     /// iPhone: one line above the rows while the Requests drawer intro has it open.
     var introHint: String?
+    /// Plan and members, for an organization admin.
+    var onOpenOrgPlan: (() -> Void)?
+    var onSignOut: (() -> Void)?
 
     private let helpURL = URL(string: "https://docs.bluefunda.com/")!
 
@@ -284,8 +287,7 @@ struct SidebarView: View {
         // hasCheckedSubscriptionStatus so an actual Pro user doesn't see this flash briefly
         // while hasActiveSubscription still holds its default false, before the real check
         // (local entitlements + backend sync) completes.
-        if authManager.realm == "individual" && iapManager.hasCheckedSubscriptionStatus
-            && !iapManager.hasActiveSubscription {
+        if authManager.realm == "individual" && iapManager.showsUpgrade {
             Button {
                 closeDrawer()
                 onOpenSubscription()
@@ -322,18 +324,31 @@ struct SidebarView: View {
             onOpenSettings()
         }]
         if authManager.realm == "individual" {
+            let hasPlan = iapManager.hasActiveSubscription || iapManager.isOrgPlan
             rows.append(BFDropdownRow(
-                iapManager.hasActiveSubscription ? "Manage Subscription" : "Upgrade to Pro",
-                systemImage: iapManager.hasActiveSubscription ? "checkmark.seal" : "sparkles"
+                iapManager.isOrgPlan ? "Your Plan" : hasPlan ? "Manage Subscription" : "Upgrade to Pro",
+                systemImage: iapManager.isOrgPlan ? "building.2" : hasPlan ? "checkmark.seal" : "sparkles"
             ) {
                 closeDrawer()
                 onOpenSubscription()
+            })
+        }
+        if iapManager.canManageOrganization, let onOpenOrgPlan {
+            rows.append(BFDropdownRow("Plan and members", systemImage: "person.2") {
+                closeDrawer()
+                onOpenOrgPlan()
             })
         }
         rows.append(BFDropdownRow("Help & Support", systemImage: "questionmark.circle") {
             closeDrawer()
             onOpenURL(helpURL)
         })
+        if let onSignOut {
+            rows.append(BFDropdownRow("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                closeDrawer()
+                onSignOut()
+            })
+        }
         return rows
     }
 
@@ -387,8 +402,8 @@ struct SidebarView: View {
                     Text(authManager.currentUser?.name ?? "Account")
                         .font(BFFont.sidebarItemMed)
                         .foregroundStyle(.primary).lineLimit(1)
-                    if iapManager.hasActiveSubscription {
-                        Text("Pro")
+                    if iapManager.hasActiveSubscription || iapManager.isOrgPlan {
+                        Text(iapManager.isOrgPlan ? "Org" : "Pro")
                             .font(BFFont.micro.weight(.semibold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 6)

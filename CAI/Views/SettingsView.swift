@@ -5,7 +5,7 @@ import AuthenticationServices
 // MARK: - Settings Category
 
 enum SettingsCategory: String, CaseIterable, Identifiable {
-    case account, aiSettings, connectors, notifications, usage, subscription, legal, about
+    case account, aiSettings, connectors, notifications, usage, subscription, orgPlan, legal, about
 
     var id: String { rawValue }
 
@@ -17,6 +17,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .notifications: return "Notifications"
         case .usage: return "Usage"
         case .subscription: return "Subscription"
+        case .orgPlan: return "Plan and members"
         case .legal: return "Legal"
         case .about: return "About"
         }
@@ -30,6 +31,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .notifications: return "bell"
         case .usage: return "chart.bar"
         case .subscription: return "star.circle"
+        case .orgPlan: return "person.2"
         case .legal: return "doc.text"
         case .about: return "info.circle"
         }
@@ -39,6 +41,7 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     @EnvironmentObject var authManager: AuthManager
     @EnvironmentObject var chatManager: ChatManager
+    @EnvironmentObject var iapManager: IAPManager
     @Environment(\.openURL) private var openURL
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dismiss) private var dismiss
@@ -82,6 +85,8 @@ struct SettingsView: View {
             switch category {
             case .subscription: return isIndividualRealm
             case .notifications: return isRequestsAvailable
+            // Only for organization admins: GET /org/plan answered.
+            case .orgPlan: return iapManager.canManageOrganization && iapManager.bffService != nil
             default: return true
             }
         }
@@ -265,6 +270,8 @@ struct SettingsView: View {
         case .notifications: NotificationsSettingsView()
         case .usage: usageDetail
         case .subscription: subscriptionDetail
+        case .orgPlan:
+            if let bff = iapManager.bffService { OrgPlanView(service: bff) }
         case .legal: legalDetail
         case .about: aboutDetail
         }

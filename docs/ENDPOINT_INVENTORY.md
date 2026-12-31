@@ -100,6 +100,11 @@ Response: array of `{ id, name, provider?, description? }` or wrapped object.
 }
 ```
 
+The chat warns at 75% and 90% of the session (`stats.hourly_tokens_used / hourly_tokens_limit`,
+reset in `stats.hourly_reset_seconds`) or weekly window (reset in `reset_in_seconds`). A refused
+send arrives on the chat stream as `rate_limited`, or as `error` with `period`
+(`hourly`, `weekly`, `org_hourly`, `org_weekly`, `rpm`), `upgrade_required` and `reset_in_seconds`.
+
 ---
 
 ## Stripe / Subscription
@@ -108,6 +113,17 @@ Response: array of `{ id, name, provider?, description? }` or wrapped object.
 |--------|------|-------------|
 | GET | `/stripe/subscription` | Current subscription info |
 | GET | `/stripe/plans` | Available plans |
+| GET | `/subscription` | `{plan, source, is_pro, org_name?, stripe?, apple?}`: `source: "org"` with `org_name` when an organization provides the plan |
+
+## Organization admin (Plan and members)
+
+| Method | Path | Body | Description |
+|--------|------|------|-------------|
+| GET | `/org/plan` | — | `{org_id, name, plan, seats, admin_email, members, status, start_date, expiry_date, swaps_left}`; 403 for anyone who may not manage the organization |
+| POST | `/org/members` | `{"email":"..."}` | Adds a member; answers the plan (409 when all seats are used, 429 at the swap limit) |
+| DELETE | `/org/members/{email}` | — | Removes a member (never the admin); answers the plan |
+
+Billing (`/org/portal`, `/org/checkout`) is web only and not called by the app.
 
 ---
 
@@ -130,6 +146,65 @@ Response: array of `{ id, name, provider?, description? }` or wrapped object.
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/greetings` | Welcome messages for home screen |
+
+---
+
+## BlueRequests (`https://api.bluefunda.com/requests`)
+
+Same bearer token. `/rest/trm/v1/...` goes to trm-backend-go; other paths go through trm-bff.
+Only the endpoints added for web parity are listed here; the rest are documented in the
+services under `CAI/Requests/Services`.
+
+### Releases
+
+| Method | Path | Body / Query | Description |
+|--------|------|--------------|-------------|
+| GET | `/rest/trm/v1/change-request` | `status=completed&merged=true&limit&offset` | Ready to release: completed requests whose pull requests are all merged (paged) |
+| GET | `/rest/trm/v1/release` | — | Every release, with `merged`, `projectId`, `projectName` and `deployment {state, attempt, reason, scheduledFor, items[{repoFullName, tag, state, error}], updatedAt}` |
+| POST | `/rest/trm/v1/release` | `{changeRequestId, description, plannedOn (RFC3339 UTC), createdBy, deploy?: {items: [{repoFullName, tag}], allowDowngrade}}` | Release now or schedule |
+| PUT | `/rest/trm/v1/release` | `{changeRequestId, description, plannedOn, updatedBy, deploy?}` | Reschedule |
+| GET | `/rest/trm/v1/release/versions` | `changeRequestId` | `{repos: [{repoFullName, releases: [{tag, latest, includesCR, firstWithCR}], firstWithCR, error?}]}` |
+| POST | `/rest/trm/v1/release/retry` | `changeRequestId` (query) | A failed deploy again, with its versions |
+| POST | `/rest/trm/v1/release/mark-released` | `{changeRequestIds, note}` | Released without deploying → `{marked, skipped: [{id, reason}]}` (≤ 200 ids per call) |
+| POST | `/rest/trm/v1/release/hide` | `{changeRequestIds}` | Out of Releases → `{hidden, skipped}` |
+| POST | `/rest/trm/v1/release/unhide` | `{changeRequestIds}` | Back to Ready → `{unhidden, skipped}` |
+
+### Profile preferences
+
+| Method | Path | Body / Query | Description |
+|--------|------|--------------|-------------|
+| GET | `/rest/trm/v1/user` | `id` | The profile, with `preferences.viewMode` ("list" or "board") |
+| PUT | `/rest/trm/v1/update-user` | `userId` (query), `{updatedBy, preferences: {viewMode}}` | Saves the List / Board choice; the backend merges preferences |
+
+### AI risk assessment
+
+| Method | Path | Body | Description |
+|--------|------|------|-------------|
+| GET | `/change-requests/{id}/ai-assessment` | — | `{enabled, latest, history}`; the panel is hidden unless `enabled` |
+| POST | `/change-requests/{id}/ai-assessment/reanalyse` | `{}` | 202; 409 `agent_not_running` |
+| POST | `/change-requests/{id}/ai-assessment/questions` | `{question}` | 202 (≤ 2000 characters, 422 otherwise); the answer arrives as a new `question` turn |
+
+### Teams notification channels (admin)
+
+| Method | Path | Body | Description |
+|--------|------|------|-------------|
+| GET | `/notifications/channels` | — | Channels `[{id, name, events, enabled, webhookUrlHint}]`; 403 hides the card |
+| GET | `/notifications/event-types` | — | `[{type, description, available}]` (the app falls back to the six known events) |
+| POST | `/notifications/channels` | `{name, kind: "teams", webhookUrl, events, enabled}` | Adds a channel; the webhook URL is write-only |
+| PATCH | `/notifications/channels/{id}` | any of `{name, webhookUrl, events, enabled}` | Edits or turns a channel on/off (the web uses PATCH) |
+| DELETE | `/notifications/channels/{id}` | — | Deletes a channel |
+| POST | `/notifications/channels/{id}/test` | — | Posts a test card (202) |
+
+### Messages
+
+| Method | Path | Body | Description |
+|--------|------|------|-------------|
+| POST | `/discussions` | `{userIDs, creatorId, topic, changeRequestId?, kind: "direct" \| "cr" \| "group"}` | New chat; `direct` answers the pair's existing chat |
+| POST | `/discussions/{id}/clear` | `{userId}` | Clear chat history (for this user only) |
+| POST | `/discussions/{id}/delete` | `{userId}` | Delete chat from this user's list (comes back on a new message) |
+| GET | `/discussions/{id}/stream` | — | Server-sent events while a chat is open; the app polls when it isn't available |
+
+Conversations carry `kind` and `changeRequestInfo {id, requestId, shortDescription}`.
 
 ---
 

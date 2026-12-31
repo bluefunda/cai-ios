@@ -58,16 +58,16 @@ struct ChangeRequestDetailView: View {
 }
 
 enum ChangeRequestDetailTab: String, CaseIterable, Identifiable {
-    case details, activity, comments, files, ai, github
+    // The AI tab is gone (BlueRequests CR 131): Ask AI in the toolbar lists the linked chats.
+    // The fields sit above the tabs.
+    case timeline, comments, files, github
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .details: return "Details"
-        case .activity: return "Activity"
+        case .timeline: return "Timeline"
         case .comments: return "Comments"
         case .files: return "Files"
-        case .ai: return "AI"
         case .github: return "GitHub"
         }
     }
@@ -79,7 +79,10 @@ private struct DetailBody: View {
     let origin: RequestDetailOrigin
 
     @EnvironmentObject private var workspace: WorkspaceStore
-    @State private var selectedTab: ChangeRequestDetailTab = .details
+    @State private var selectedTab: ChangeRequestDetailTab = .timeline
+    @State private var showsFields = true
+    /// The AI risk panel's model, when the backend client can reach the assessment API.
+    @State private var aiRisk: AIRiskViewModel?
     @State private var showEditSheet = false
     @State private var confirmArchive = false
     @State private var confirmDelete = false
@@ -93,7 +96,6 @@ private struct DetailBody: View {
     private var tabs: [ChangeRequestDetailTab] {
         ChangeRequestDetailTab.allCases.filter { tab in
             switch tab {
-            case .ai: return requestBridge != nil
             // Only requests from a tech template have GitHub issues.
             case .github: return GitHubIntegration.isTechRequest(model.changeRequest)
             default: return true
@@ -111,14 +113,7 @@ private struct DetailBody: View {
                 if let cr = model.changeRequest {
                     if let requestBridge {
                         ToolbarItem(placement: .primaryAction) {
-                            Button {
-                                requestBridge.askAI(cr)
-                            } label: {
-                                Label("Ask AI", systemImage: "sparkles")
-                            }
-                            .help("Ask AI about this request")
-                            .bfPointerHover()
-                            .accessibilityIdentifier("requests.detail.askAI")
+                            AskAIToolbarButton(changeRequest: cr, links: requestChatLinks, bridge: requestBridge)
                         }
                     }
                     // The request's web link, for anyone in the organization to open.
@@ -191,6 +186,21 @@ private struct DetailBody: View {
             .onChange(of: selectedTab) { _, tab in
                 if tab == .comments { Task { await model.markCommentsSeen() } }
             }
+            // Quietly fetched again every 10 seconds, so approvals, comments and stage moves
+            // made elsewhere show up without a refresh.
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 10_000_000_000)
+                    guard !Task.isCancelled, !model.isSaving, !model.isMovingStage, !model.isDeciding else { continue }
+                    await model.refreshQuietly()
+                }
+            }
+            .onAppear {
+                showsFields = sizeClass != .compact
+                if aiRisk == nil, let service = state.services?.workflowService as? AIAssessmentServicing {
+                    aiRisk = AIRiskViewModel(changeRequestId: model.changeRequestId, service: service)
+                }
+            }
     }
 
     @ViewBuilder
@@ -232,6 +242,19 @@ private struct DetailBody: View {
                     .accessibilityIdentifier("requests.detail.githubNotice")
                 }
 
+                // The request's fields (and its approval workflow) above the tabs.
+                DisclosureGroup(isExpanded: $showsFields) {
+                    DetailsTab(changeRequest: cr, model: model,
+                               canAssign: cr.canEdit(userId: state.currentUserId, roles: workspace.requestsRoles),
+                               aiRisk: aiRisk)
+                        .frame(maxHeight: sizeClass == .compact ? 280 : 360)
+                } label: {
+                    Text("Details").font(RQFont.label).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, BFSpacing._4)
+                .padding(.bottom, BFSpacing._1)
+                .accessibilityIdentifier("requests.detail.fields")
+
                 // Five tabs don't fit a segmented control on an iPhone ("Comments" was cut
                 // off), so compact width scrolls a row of tabs instead.
                 if sizeClass == .compact {
@@ -253,14 +276,9 @@ private struct DetailBody: View {
 
                 Group {
                     switch selectedTab {
-                    // Assign is for whoever may edit the request (its requester, or an admin).
-                    case .details:
-                        DetailsTab(changeRequest: cr, model: model,
-                                   canAssign: cr.canEdit(userId: state.currentUserId, roles: workspace.requestsRoles))
-                    case .activity: ActivityTab(changeRequest: cr)
+                    case .timeline: TimelineTab(items: RequestTimeline.items(for: cr, comments: model.comments))
                     case .comments: CommentThreadView(model: model)
                     case .files: FilesTab(model: model)
-                    case .ai: AITab(changeRequest: cr, links: requestChatLinks, bridge: requestBridge)
                     case .github:
                         if let services = state.services, GitHubIntegration.isTechRequest(cr) {
                             GitHubIssuesTab(model: GitHubIssuesViewModel(
@@ -292,9 +310,6 @@ private struct DetailBody: View {
         switch tab {
         case .comments: return model.comments.isEmpty ? tab.title : "\(tab.title) \(model.comments.count)"
         case .files: return model.crFiles.isEmpty ? tab.title : "\(tab.title) \(model.crFiles.count)"
-        case .ai:
-            let count = requestChatLinks?.conversations(forRequest: model.changeRequestId).count ?? 0
-            return count == 0 ? tab.title : "\(tab.title) \(count)"
         default: return tab.title
         }
     }
@@ -504,6 +519,7 @@ private struct DetailsTab: View {
     @ObservedObject var model: ChangeRequestDetailViewModel
     /// Whether ✎ / Assign show; otherwise the assignee is read-only.
     let canAssign: Bool
+    var aiRisk: AIRiskViewModel?
     @State private var showAssign = false
 
     private var onAssign: (() -> Void)? { canAssign ? { showAssign = true } : nil }
@@ -513,6 +529,11 @@ private struct DetailsTab: View {
             VStack(alignment: .leading, spacing: BFSpacing._4) {
                 if let workflow = model.workflow, workflow.enforced, !workflow.steps.isEmpty {
                     WorkflowSection(workflow: workflow, model: model, onAssign: onAssign)
+                }
+
+                // Hidden unless the tenant has the AI risk agent enabled.
+                if let aiRisk {
+                    AIRiskPanel(model: aiRisk)
                 }
 
                 if let description = changeRequest.description, !description.isBlank {
@@ -578,20 +599,17 @@ private struct DetailsTab: View {
 
 // MARK: - Activity
 
-private struct ActivityTab: View {
-    let changeRequest: ChangeRequest
+private struct TimelineTab: View {
+    let items: [RequestTimelineItem]
 
     var body: some View {
-        // Newest first — matches trm web's own timeline ordering.
-        let entries = changeRequest.timeline
-            .sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
-        if entries.isEmpty {
+        if items.isEmpty {
             ContentUnavailableView("No activity yet", systemImage: "clock")
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                        TimelineRow(entry: entry, isLast: index == entries.count - 1)
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        TimelineRow(item: item, isLast: index == items.count - 1)
                     }
                 }
                 .padding(BFSpacing._4)
@@ -601,14 +619,15 @@ private struct ActivityTab: View {
     }
 }
 
-/// "{user} {action}" on one line, the date under it. The dot takes the status colour
+/// "{user} {verb} {detail}" on one line, the date under it. The dot takes the status color
 /// when the entry moved the status, so the timeline reads like the board (P6).
 private struct TimelineRow: View {
-    let entry: ChangeRequestTimelineEntry
+    let item: RequestTimelineItem
     let isLast: Bool
 
     private var dotColor: Color {
-        guard entry.fieldName == "status", let to = entry.toStatus else { return BFColor.neutral400 }
+        if item.kind == .comment { return BFColor.secondaryAdaptive }
+        guard let to = item.toStatus else { return BFColor.neutral400 }
         return ChangeRequestStatus(raw: to).style.mark
     }
 
@@ -630,14 +649,14 @@ private struct TimelineRow: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 (
-                    Text(entry.userName ?? "Someone").fontWeight(.semibold)
-                        + Text(" \(entry.actionVerb)")
-                        + Text(entry.actionDetail.map { " \($0)" } ?? "")
+                    Text(item.userName).fontWeight(.semibold)
+                        + Text(" \(item.verb)")
+                        + Text(item.detail.map { " \($0)" } ?? "")
                 )
                 .font(RQFont.body)
                 .foregroundStyle(.primary)
 
-                if let date = entry.createdAt {
+                if let date = item.createdAt {
                     Text(date.formatted(date: .abbreviated, time: .shortened))
                         .font(RQFont.meta)
                         .monospacedDigit()
@@ -904,75 +923,58 @@ private struct StageMoveSheet: View {
     }
 }
 
-// MARK: - AI Tab
-// The request's linked chats (started with Ask AI, or turned into this request with
-// Create change request…), newest first; tap one to open it in the Assistant space.
+// MARK: - Ask AI
+// The ✦ button (BlueRequests CR 131, which removed the AI tab). With no linked chats it starts
+// a chat about the request straight away; with linked chats it opens a menu: a new chat, then
+// the linked chats, newest first. Unlink only drops the link (the chat stays).
 
-private struct AITab: View {
+private struct AskAIToolbarButton: View {
     let changeRequest: ChangeRequest
     let links: RequestChatLinks?
-    let bridge: RequestBridgeActions?
-
-    private var chats: [RequestChatLink] { links?.conversations(forRequest: changeRequest.id) ?? [] }
+    let bridge: RequestBridgeActions
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Spacer()
-                Button {
-                    bridge?.askAI(changeRequest)
-                } label: {
-                    Label("New chat about this request", systemImage: "sparkles")
-                        .font(RQFont.body)
-                }
-                .disabled(bridge == nil)
-                .bfPointerHover()
-                .accessibilityIdentifier("requests.detail.newChat")
+        let chats = links?.conversations(forRequest: changeRequest.id) ?? []
+        if chats.isEmpty {
+            Button {
+                bridge.askAI(changeRequest)
+            } label: {
+                Label("Ask AI", systemImage: "sparkles")
             }
-            .padding(.horizontal, BFSpacing._4)
-            .padding(.vertical, BFSpacing._2)
-
-            if chats.isEmpty {
-                ContentUnavailableView {
-                    Label("No chats yet", systemImage: "bubble.left.and.bubble.right")
-                } description: {
-                    Text("Ask the assistant about this request, and the chat shows up here.")
-                }
-            } else {
-                List(chats) { chat in
+            .help("Ask AI about this request")
+            .bfPointerHover()
+            .accessibilityIdentifier("requests.detail.askAI")
+        } else {
+            Menu {
+                Button("New chat about this request", systemImage: "sparkles") { bridge.askAI(changeRequest) }
+                    .accessibilityIdentifier("requests.detail.newChat")
+                Divider()
+                ForEach(chats) { chat in
                     Button {
-                        bridge?.openConversation(chat)
+                        bridge.openConversation(chat)
                     } label: {
-                        HStack(spacing: BFSpacing._3) {
-                            Image(systemName: "bubble.left.and.text.bubble.right")
-                                .foregroundStyle(.secondary)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(bridge?.chatTitle(chat.conversationId) ?? "Chat about \(chat.number)")
-                                    .font(RQFont.body)
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(1)
-                                Text(chat.linkedAt.formatted(.relative(presentation: .named)))
-                                    .font(RQFont.meta)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .bfPointerHover()
-                    .swipeActions {
-                        Button("Unlink", role: .destructive) { links?.unlink(conversationId: chat.conversationId) }
+                        Label(title(chat) + " · " + chat.linkedAt.formatted(.relative(presentation: .named)),
+                              systemImage: "bubble.left.and.text.bubble.right")
                     }
                     .accessibilityIdentifier("requests.detail.linkedChat")
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
+                Divider()
+                Menu("Unlink a chat", systemImage: "link.badge.plus") {
+                    ForEach(chats) { chat in
+                        Button(title(chat), role: .destructive) { links?.unlink(conversationId: chat.conversationId) }
+                    }
+                }
+            } label: {
+                Label("Ask AI, \(chats.count) linked chat\(chats.count == 1 ? "" : "s")", systemImage: "sparkles")
             }
+            .help("Ask AI about this request")
+            .bfPointerHover()
+            .accessibilityIdentifier("requests.detail.askAI")
         }
+    }
+
+    private func title(_ chat: RequestChatLink) -> String {
+        bridge.chatTitle(chat.conversationId) ?? "Chat about \(chat.number)"
     }
 }
 

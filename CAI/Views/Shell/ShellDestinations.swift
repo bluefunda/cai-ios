@@ -50,6 +50,8 @@ enum AssistantDestination: String, CaseIterable, Identifiable {
 /// WorkspaceStore.availableSpaces. The screens behind these land with the Requests
 /// port; until then each shows a placeholder.
 enum RequestsDestination: String, CaseIterable, Identifiable {
+    /// The dashboard: KPIs, attention, projects, releases (web requests/overview).
+    case overview
     case messages, requests, projects, releases, teams, git
     // SAP ABAP Trial (A4H): open to every Requests member, i.e. any organization.
     case a4h
@@ -62,6 +64,7 @@ enum RequestsDestination: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .overview: return "Overview"
         case .messages: return "Messages"
         case .requests: return "Requests"
         case .projects: return "Projects"
@@ -78,6 +81,7 @@ enum RequestsDestination: String, CaseIterable, Identifiable {
 
     var icon: String {
         switch self {
+        case .overview: return "square.grid.2x2"
         case .messages: return "bubble.left.and.bubble.right"
         case .requests: return "doc.text"
         case .projects: return "folder.badge.gearshape"
@@ -98,7 +102,7 @@ enum RequestsDestination: String, CaseIterable, Identifiable {
         switch self {
         case .releases: return "release-manager"
         case .userManagement, .manageTeams, .configurations: return "admin"
-        case .messages, .requests, .projects, .teams, .git, .a4h, .requestTemplates: return nil
+        case .overview, .messages, .requests, .projects, .teams, .git, .a4h, .requestTemplates: return nil
         }
     }
 
@@ -202,11 +206,15 @@ enum BottomTab: Hashable, Identifiable {
 enum RailItem: Hashable, Identifiable {
     case destination(SidebarDestination)
     case notifications
+    /// Everything not on the rail itself (Files, Agents, Teams, Git, SAP Trial) and the admin
+    /// pages, as one menu (as the web's More).
+    case more
 
     var id: String {
         switch self {
         case .destination(let destination): return destination.id
         case .notifications: return "notifications"
+        case .more: return "more"
         }
     }
 
@@ -214,6 +222,7 @@ enum RailItem: Hashable, Identifiable {
         switch self {
         case .destination(let destination): return destination.railTitle
         case .notifications: return "Notifications"
+        case .more: return "More"
         }
     }
 
@@ -221,6 +230,7 @@ enum RailItem: Hashable, Identifiable {
         switch self {
         case .destination(let destination): return destination.icon
         case .notifications: return "bell"
+        case .more: return "ellipsis.circle"
         }
     }
 
@@ -282,19 +292,39 @@ struct SidebarLayout: Equatable {
     }
 
     /// Everything the iPad / Mac feature rail lists, in order: the two spaces first —
-    /// Assistant (Chats), then Requests, as the web's rail — then the other Assistant
-    /// features, Notifications and the other Requests features this user's roles allow.
-    /// Not tied to the active space: the rail shows them all at once.
+    /// The rail's own order, as the web's: Assistant, Overview, Requests, Projects, Releases,
+    /// Templates, Messages (those this user's roles allow), then Notifications.
+    static let railRequests: [RequestsDestination] = [.overview, .requests, .projects, .releases,
+                                                      .requestTemplates, .messages]
+    /// Under More: the rest, then the admin group.
+    static let moreRequests: [RequestsDestination] = [.teams, .git, .a4h]
+    static let adminRequests: [RequestsDestination] = [.userManagement, .manageTeams, .configurations]
+
+    /// Not tied to the active space: the rail shows every feature at once.
     var railItems: [RailItem] {
-        var items = AssistantDestination.visible.map { RailItem.destination(.assistant($0)) }
-        guard spaces.contains(.requests) else { return items }
-        let requests = RequestsDestination.available(roles: requestsRoles)
-        if requests.contains(.requests) {
-            items.insert(.destination(.requests(.requests)), at: min(1, items.count))
-        }
+        let assistant = AssistantDestination.visible.map { RailItem.destination(.assistant($0)) }
+        guard spaces.contains(.requests) else { return assistant }
+        let allowed = RequestsDestination.available(roles: requestsRoles)
+        var items: [RailItem] = [.destination(.assistant(.chats))]
+        items += Self.railRequests.filter(allowed.contains).map { .destination(.requests($0)) }
         items.append(.notifications)
-        items += requests.filter { $0 != .requests }.map { .destination(.requests($0)) }
+        items.append(.more)
         return items
+    }
+
+    /// What More lists: Files and Agents, then Teams, Git, SAP Trial.
+    var moreDestinations: [SidebarDestination] {
+        let assistant = AssistantDestination.visible.filter { $0 != .chats }.map { SidebarDestination.assistant($0) }
+        guard spaces.contains(.requests) else { return assistant }
+        let allowed = RequestsDestination.available(roles: requestsRoles)
+        return assistant + Self.moreRequests.filter(allowed.contains).map { .requests($0) }
+    }
+
+    /// More's Admin group, for the roles that allow it.
+    var adminDestinations: [SidebarDestination] {
+        guard spaces.contains(.requests) else { return [] }
+        let allowed = RequestsDestination.available(roles: requestsRoles)
+        return Self.adminRequests.filter(allowed.contains).map { .requests($0) }
     }
 }
 

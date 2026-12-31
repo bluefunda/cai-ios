@@ -363,3 +363,57 @@ final class MessagesListViewModelTests: XCTestCase {
         XCTAssertEqual(model.filteredConversations.map(\.id), ["b"])
     }
 }
+
+final class ConversationKindTests: XCTestCase {
+    func testDecodesKindAndRequestAndTitles() throws {
+        let json = """
+        {"conversationId": "c1", "topic": "", "isGroup": false, "kind": "cr",
+         "changeRequestInfo": {"id": 42, "requestId": "CR-42", "shortDescription": "Fix invoices"},
+         "participants": [{"id": "me", "name": "Me"}, {"id": "u2", "name": "Ada"}]}
+        """
+        let conversation = try JSONDecoder().decode(RQConversation.self, from: Data(json.utf8))
+        XCTAssertEqual(conversation.kind, .cr)
+        XCTAssertEqual(conversation.changeRequestId, 42)
+        XCTAssertEqual(conversation.title(excluding: "me"), "Fix invoices")
+        XCTAssertTrue(conversation.matches("cr-42"))
+
+        let direct = try JSONDecoder().decode(RQConversation.self, from: Data("""
+        {"conversationId": "c2", "topic": "Hello #7", "participants": [{"id": "me", "name": "Me"}, {"id": "u2", "name": "Ada"}]}
+        """.utf8))
+        XCTAssertEqual(direct.kind, .direct)
+        XCTAssertEqual(direct.title(excluding: "me"), "Ada", "a direct chat is the other person's name")
+        XCTAssertEqual(direct.changeRequestId, 7, "a #7 in the topic links request 7")
+    }
+
+    func testHashQueryInTopic() {
+        XCTAssertEqual(NewConversationViewModel.hashQuery(in: "About #inv"), "inv")
+        XCTAssertEqual(NewConversationViewModel.hashQuery(in: "About #"), "")
+        XCTAssertNil(NewConversationViewModel.hashQuery(in: "About #12"), "already a request number")
+        XCTAssertNil(NewConversationViewModel.hashQuery(in: "No tag"))
+    }
+}
+
+@MainActor
+final class MessageGroupingTests: XCTestCase {
+    func testSenderShowsOncePerRun() async {
+        actor Service: MessagesServicing {
+            func listConversations() async throws -> [RQConversation] { [] }
+            func messages(conversationId: String, before: String?, batchSize: Int) async throws -> [RQMessage] {
+                [RQMessage(id: 3, senderId: "b", text: "3", createdAtRaw: "2026-12-31T10:20:00Z", sender: nil),
+                 RQMessage(id: 2, senderId: "a", text: "2", createdAtRaw: "2026-12-31T10:01:00Z", sender: nil),
+                 RQMessage(id: 1, senderId: "a", text: "1", createdAtRaw: "2026-12-31T10:00:00Z", sender: nil)]
+            }
+            func send(_ text: String, attachments: [RQAttachment], conversationId: String) async throws {}
+            func markSeen(conversationId: String) async throws {}
+            func createConversation(topic: String, recipientIds: [String]) async throws -> String { "x" }
+        }
+        let conversation = RQConversation(id: "c", topic: "", isGroup: false, lastMessage: nil, participants: [],
+                                          unreadCount: 0)
+        let model = ConversationViewModel(conversation: conversation, service: Service(), currentUserId: "me")
+        await model.load()
+        XCTAssertEqual(model.messages.map(\.id), [1, 2, 3])
+        XCTAssertTrue(model.startsGroup(at: 0))
+        XCTAssertFalse(model.startsGroup(at: 1))
+        XCTAssertTrue(model.startsGroup(at: 2))
+    }
+}

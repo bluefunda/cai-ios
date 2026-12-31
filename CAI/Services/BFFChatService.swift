@@ -314,6 +314,14 @@ final class BFFChatService: ChatServiceProtocol {
             let contentLength = json["content_length"] as? Int ?? json["contentLength"] as? Int ?? 0
             return .heartbeat(sessionId: sessionId, chunks: chunks, contentLength: contentLength)
 
+        case "error" where json["period"] is String || json["upgrade_required"] is Bool:
+            // cai-mcp-go's pre-send usage-limit rejection; a plain error carries neither field.
+            let resetInSeconds = json["reset_in_seconds"] as? Int ?? 0
+            return .rateLimited(period: json["period"] as? String ?? "",
+                                resetLabel: RateLimitInfo.formatResetLabel(seconds: resetInSeconds),
+                                resetInSeconds: resetInSeconds,
+                                message: json["error"] as? String ?? json["message"] as? String ?? "")
+
         case "stream_error", "error":
             let message = json["message"] as? String ?? json["error"] as? String ?? "Unknown error"
             let details = json["details"] as? String
@@ -328,7 +336,8 @@ final class BFFChatService: ChatServiceProtocol {
             let resetInSeconds = json["reset_in_seconds"] as? Int ?? 0
             let resetLabel = (json["reset_label"] as? String).flatMap { $0.isEmpty ? nil : $0 }
                 ?? RateLimitInfo.formatResetLabel(seconds: resetInSeconds)
-            return .rateLimited(period: period, resetLabel: resetLabel)
+            return .rateLimited(period: period, resetLabel: resetLabel, resetInSeconds: resetInSeconds,
+                                message: json["error"] as? String ?? json["content"] as? String ?? "")
 
         // Real-time tool-use status (bluefunda/cai-llm-router#324, bluefunda/cai-ios#310) —
         // e.g. "Searching the knowledge base…" — only emitted when the backend actually runs

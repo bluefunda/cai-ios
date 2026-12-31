@@ -194,3 +194,24 @@ final class RequestsStateTests: XCTestCase {
         XCTAssertEqual(state.requestsPath, ["32"])
     }
 }
+
+@MainActor
+final class ViewModePreferenceTests: XCTestCase {
+    func testWireValuesAndSavedChoice() {
+        XCTAssertEqual(ChangeRequestViewMode.grid.wireValue, "board")
+        XCTAssertEqual(ChangeRequestViewMode(wire: "list"), .list)
+        XCTAssertNil(ChangeRequestViewMode(wire: "kanban"))
+        let state = RequestsState()
+        state.applySavedViewMode("list")
+        XCTAssertEqual(state.viewMode, .list, "the profile's choice wins")
+        state.viewMode = .grid
+        state.applySavedViewMode("list")
+        XCTAssertEqual(state.viewMode, .grid, "a late profile answer doesn't undo the user's switch")
+    }
+
+    func testProfileDecodesPreferences() throws {
+        let json = #"{"users": [{"id": "u", "name": "Ada", "preferences": {"viewMode": "board"}}]}"#
+        let response = try JSONDecoder().decode(UserProfileListResponse.self, from: Data(json.utf8))
+        XCTAssertEqual(response.users.first?.viewMode, "board")
+    }
+}

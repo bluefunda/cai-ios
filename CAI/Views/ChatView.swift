@@ -171,6 +171,14 @@ struct ChatView: View {
                     chatManager.isSwitchingConversation = false
                 }
             inputArea
+                // iPad and Mac: drop a file onto the composer to attach it.
+                .dropDestination(for: URL.self) { urls, _ in
+                    guard BFFeatureFlags.fileUploadEnabled, let url = urls.first(where: \.isFileURL) else { return false }
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    handleFileImport(url)
+                    return true
+                }
                 .frame(maxWidth: maxChatWidth)
                 .frame(maxWidth: .infinity)
         }
@@ -268,20 +276,6 @@ struct ChatView: View {
         } message: {
             Text(voiceInput.error ?? "")
         }
-        .overlay {
-            if chatManager.showRateLimitModal {
-                Color.black.opacity(0.4)
-                    .ignoresSafeArea()
-                    .onTapGesture { chatManager.showRateLimitModal = false }
-                RateLimitModal(
-                    info: chatManager.rateLimit,
-                    period: chatManager.rateLimitEventPeriod,
-                    resetLabel: chatManager.rateLimit?.bindingResetLabel ?? chatManager.rateLimitEventResetLabel,
-                    onClose: { chatManager.showRateLimitModal = false },
-                    onUpgrade: { chatManager.showRateLimitModal = false }
-                )
-            }
-        }
         .environment(\.openFilePreview, FileURLAction { filePreviewURL = $0 })
         .environment(\.saveFile, FileURLAction { fileToSave = FileToSave(url: $0) })
         .quickLookPreview($filePreviewURL)
@@ -289,6 +283,37 @@ struct ChatView: View {
     }
 
     // MARK: - Sub-views
+
+    @State private var dismissedWarningToken = 0
+
+    /// At the limit: the notice (from the refused send, else from the usage); before it, the
+    /// 75% / 90% warning unless closed for this window's reset.
+    @ViewBuilder
+    private var usageNotices: some View {
+        let info = chatManager.rateLimit
+        if info?.isBlocked == true {
+            RateLimitBanner(status: .blocked, percent: 1, resetLabel: "")
+        } else if let notice = chatManager.usageLimitNotice ?? info.flatMap(UsageLimits.notice(from:)) {
+            UsageLimitNoticeView(
+                notice: notice,
+                canUpgrade: authManager.realm == "individual"
+                    && UsageLimits.canUpgrade(notice, planName: info?.planName),
+                showsSwitchToQuick: chatManager.thinkingMode != .quick || chatManager.userPickedModel,
+                onUpgrade: { chatManager.usageNavigation = .upgrade },
+                onSwitchToQuick: { chatManager.selectThinkingMode(.quick) },
+                onViewUsage: { chatManager.usageNavigation = .viewUsage })
+        } else if let info, let warning = UsageLimits.warning(info),
+                  !UsageLimits.isDismissed(warning, userId: authManager.currentUser?.id) {
+            UsageWarningBanner(
+                warning: warning,
+                onViewUsage: { chatManager.usageNavigation = .viewUsage },
+                onDismiss: {
+                    UsageLimits.dismiss(warning, userId: authManager.currentUser?.id)
+                    dismissedWarningToken += 1
+                })
+                .id(dismissedWarningToken)
+        }
+    }
 
     @ViewBuilder
     private var inputArea: some View {
@@ -303,13 +328,7 @@ struct ChatView: View {
                     guard !Task.isCancelled else { return }
                     await chatManager.loadRateLimit()
                 }
-            if let info = chatManager.rateLimit, info.status != .normal {
-                RateLimitBanner(
-                    status: info.status,
-                    percent: max(info.hourlyPercent, info.weeklyPercent),
-                    resetLabel: info.bindingResetLabel
-                )
-            }
+            usageNotices
             if showDumpDecodeBanner {
                 ST22DumpBanner(onDecode: decodeDump)
             }
@@ -338,7 +357,9 @@ struct ChatView: View {
                 isFocused: $isInputFocused,
                 isFocusedMac: $isInputFocusedMac,
                 externalUpdateToken: composerExternalUpdateToken,
-                rateLimitExceeded: chatManager.rateLimit?.status == .exceeded || chatManager.rateLimit?.status == .blocked,
+                // Only a blocked account stops sending: at a usage limit the notice above says
+                // when it resets, and the user can switch to Quick or wait.
+                rateLimitExceeded: chatManager.rateLimit?.status == .blocked,
                 isRecording: voiceInput.isRecording,
                 recordingElapsed: voiceInput.elapsed,
                 onSend: sendMessage,
@@ -775,6 +796,8 @@ struct MessageView: View {
     /// "Create change request…" on an answer, when the Requests space is available (P8).
     @Environment(\.requestBridge) private var requestBridge
     @State private var didCopy = false
+    /// Whether the answer is still typing out; the final face shows once it's done.
+    @State private var isRevealing = false
     /// Mac: the prompt's Copy button shows while the pointer is over the prompt.
     @State private var isHoveringPrompt = false
 
@@ -946,7 +969,10 @@ struct MessageView: View {
                     message: message,
                     isStreaming: isThisMessageStreaming,
                     wasStopped: wasStopped,
-                    onRevealingChanged: onRevealingChanged
+                    onRevealingChanged: { revealing in
+                        isRevealing = revealing
+                        onRevealingChanged(revealing)
+                    }
                 )
                 // Plain text on the page, no card (like claude.ai and ChatGPT): only the user's
                 // prompt sits in a bubble. Lines up with the thinking row above.
@@ -959,6 +985,10 @@ struct MessageView: View {
                 } preview: {
                     MessageMenuPreview(text: message.content)
                 }
+            }
+
+            if !isThisMessageStreaming, !isRevealing, !wasStopped {
+                FinalMoodRow(messageId: message.id)
             }
 
             if let fileMetadata = message.fileMetadata, !fileMetadata.isEmpty {

@@ -23,12 +23,16 @@ struct UserProfile: Decodable {
     let teamName: String?
     let notification: Bool?
     var profileImage: String? = nil
+    /// The List / Board choice for request lists (`preferences.viewMode`: "list" or "board").
+    var viewMode: String? = nil
 }
 
 extension UserProfile {
     private enum CodingKeys: String, CodingKey {
-        case id, name, email, department, role, teamName, notification, profileImage
+        case id, name, email, department, role, teamName, notification, profileImage, preferences
     }
+
+    private struct Preferences: Decodable { let viewMode: String? }
 
     /// Lenient per field: the server sends `teamName` as a list (["Tech"]) for users
     /// in several teams, and one unexpected field must not fail the whole profile
@@ -49,6 +53,7 @@ extension UserProfile {
         }
         notification = c.lenient(.notification)
         profileImage = c.lenient(.profileImage)
+        viewMode = ((try? c.decodeIfPresent(Preferences.self, forKey: .preferences)) ?? nil)?.viewMode
     }
 }
 
@@ -65,6 +70,8 @@ struct UpdateUserRequest: Encodable {
     var notification: Bool? = nil
     /// The uploaded picture's URL, or "" to remove it.
     var profileImage: String? = nil
+    /// Display preferences; the backend merges them into what's stored (trm-backend-go #335).
+    var preferences: [String: String]? = nil
 }
 
 // MARK: - Change Request
@@ -129,6 +136,17 @@ struct ChangeRequest: Identifiable {
     var mergeStepOrder: Int? = nil
     /// Why the request failed: changeRequest.failureReason, statusReason or mergeError.
     var failureReason: String? = nil
+    /// Whether every pull request linked to the request is merged (changeRequest.merged, or
+    /// the list item's). A missing field (an older backend) counts as not merged.
+    var merged: Bool = false
+    /// changeRequest.updatedAt; a request never updated falls back to when it was created.
+    var updatedAt: Date? = nil
+
+    /// When the request moved to completed: the newest timeline entry whose toStatus is
+    /// completed. Nil when the payload carries no such entry.
+    var completedAt: Date? {
+        timeline.filter { ChangeRequestStatus(raw: $0.toStatus ?? "") == .completed }.compactMap(\.createdAt).max()
+    }
 
     /// The web offers Edit and Delete only at the first stage (changeRequestDetail.js). A
     /// request with no stages (created without a template) has nothing to be past.
@@ -243,15 +261,16 @@ extension ChangeRequest: Hashable {
 extension ChangeRequest: Decodable {
     private enum EnvelopeKeys: String, CodingKey {
         case changeRequest, requestId, severityData, requestTypeData, userTimeline
-        case stage, stageData, templateData
+        case stage, stageData, templateData, merged, projectData
     }
+    private struct ProjectData: Decodable { let name: String? }
     private enum TemplateKeys: String, CodingKey {
         case kind, workflow
     }
     private enum CoreKeys: String, CodingKey {
         case id, description, shortDescription, status, requestedBy, projectId, platform, createdAt
         case stage, totalStages, stageStatus, archive, ticketUrl, assignedTo
-        case failureReason, statusReason, mergeError
+        case failureReason, statusReason, mergeError, merged, updatedAt
     }
     private enum LabelKeys: String, CodingKey {
         case type
@@ -313,6 +332,12 @@ extension ChangeRequest: Decodable {
             mergeStepOrder = Self.mergeStepOrder(
                 ((try? template.decodeIfPresent([ChangeRequestTemplateStep].self, forKey: .workflow)) ?? nil) ?? [])
         }
+        merged = ((try? core.decodeIfPresent(Bool.self, forKey: .merged)) ?? nil ?? false)
+            || ((try? envelope.decodeIfPresent(Bool.self, forKey: .merged)) ?? nil ?? false)
+        updatedAt = ReleaseDates.valid((try? core.decodeIfPresent(Date.self, forKey: .updatedAt)) ?? nil)
+            ?? ReleaseDates.valid(createdAt)
+        projectName = ((try? envelope.decodeIfPresent(ProjectData.self, forKey: .projectData)) ?? nil)?.name
+            .flatMap { $0.isEmpty ? nil : $0 }
         failureReason = Self.firstReason([CoreKeys.failureReason, .statusReason, .mergeError]
             .map { key in (try? core.decodeIfPresent(String.self, forKey: key)) ?? nil })
     }

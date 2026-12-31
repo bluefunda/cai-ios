@@ -236,6 +236,15 @@ struct RequestsAPIClient {
         try Self.throwIfBodyReportsError(data)
     }
 
+    /// A PATCH (partial update) whose reply isn't needed.
+    func patchDiscardingResponse(_ path: String, body: some Encodable) async throws {
+        let bodyData = try JSONEncoder().encode(body)
+        let request = try await buildRequest(method: "PATCH", path: path, body: bodyData)
+        let (data, response) = try await gatedRequest(request)
+        try validateStatus(response, data: data)
+        try Self.throwIfBodyReportsError(data)
+    }
+
     func put<T: Decodable>(_ path: String, body: some Encodable) async throws -> T {
         let bodyData = try JSONEncoder().encode(body)
         let request = try await buildRequest(method: "PUT", path: path, body: bodyData)

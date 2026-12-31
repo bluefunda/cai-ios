@@ -12,6 +12,17 @@ import SwiftUI
 
 enum ChangeRequestViewMode: String, CaseIterable {
     case list, grid
+
+    /// The profile's spelling: "list" or "board".
+    var wireValue: String { self == .grid ? "board" : "list" }
+
+    init?(wire: String?) {
+        switch wire {
+        case "board": self = .grid
+        case "list": self = .list
+        default: return nil
+        }
+    }
 }
 
 /// The stack a change request's detail was pushed on. Back, and closing it after a
@@ -29,6 +40,7 @@ final class RequestsState: ObservableObject {
     @Published private(set) var teams: TeamsListViewModel?
     @Published private(set) var a4h: A4HSessionViewModel?
     @Published private(set) var messages: MessagesListViewModel?
+    @Published private(set) var overview: OverviewViewModel?
 
     /// The Requests destination's NavigationStack path (change request ids).
     @Published var requestsPath: [String] = []
@@ -41,7 +53,53 @@ final class RequestsState: ObservableObject {
     /// Goes up when a request is saved or deleted, so lists that aren't the Requests
     /// destination's own (a project's requests) reload too.
     @Published var requestsChanged = 0
-    @Published var viewMode: ChangeRequestViewMode = .grid
+    /// The one List / Board choice for every request list, saved on the profile
+    /// (`preferences.viewMode`) so every device shows the same one; a local copy opens on it at once.
+    @Published var viewMode: ChangeRequestViewMode = RequestsState.storedViewMode() {
+        didSet {
+            guard viewMode != oldValue, !isApplyingSavedViewMode else { return }
+            viewModeChosen = true
+            UserDefaults.standard.set(viewMode.wireValue, forKey: Self.viewModeKey)
+            saveViewMode()
+        }
+    }
+    static let viewModeKey = "requests.viewMode"
+    private var isApplyingSavedViewMode = false
+    /// The user's own switch this session: a late profile answer mustn't undo it.
+    private var viewModeChosen = false
+    private var viewModeSave: Task<Void, Never>?
+
+    static func storedViewMode(defaults: UserDefaults = .standard) -> ChangeRequestViewMode {
+        ChangeRequestViewMode(wire: defaults.string(forKey: viewModeKey)) ?? .grid
+    }
+
+    /// The profile's saved choice wins over the local copy, unless the user already switched.
+    func applySavedViewMode(_ wire: String?) {
+        guard !viewModeChosen, let mode = ChangeRequestViewMode(wire: wire), mode != viewMode else { return }
+        isApplyingSavedViewMode = true
+        viewMode = mode
+        isApplyingSavedViewMode = false
+        UserDefaults.standard.set(mode.wireValue, forKey: Self.viewModeKey)
+    }
+
+    private func saveViewMode() {
+        viewModeSave?.cancel()
+        guard let services, let userId = currentUserId else { return }
+        let mode = viewMode.wireValue
+        viewModeSave = Task {
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            guard !Task.isCancelled else { return }
+            try? await services.profileService.saveViewMode(mode, userId: userId)
+        }
+    }
+
+    private func loadSavedViewMode() {
+        guard let services, let userId = currentUserId else { return }
+        Task { [weak self] in
+            let profile = try? await services.profileService.fetchProfile(userId: userId)
+            self?.applySavedViewMode(profile?.viewMode)
+        }
+    }
     /// Set by ⌘N (or the toolbar) while the Requests space is active.
     @Published var isCreatingRequest = false
     /// New Request from an assistant answer ("Create change request…"), from any space.
@@ -84,8 +142,13 @@ final class RequestsState: ObservableObject {
             teams = nil
             a4h = nil
             messages = nil
+            overview = nil
             return
         }
+        viewModeChosen = false
+        loadSavedViewMode()
+        overview = OverviewViewModel(changeRequestService: services.changeRequestService,
+                                     projectService: services.projectService, releaseService: services.releaseService)
         changeRequests = ChangeRequestListViewModel(
             service: services.changeRequestService,
             workflowService: services.workflowService,
@@ -121,10 +184,20 @@ final class RequestsState: ObservableObject {
     func makeNewConversationModel() -> NewConversationViewModel? {
         guard let services else { return nil }
         let adminService = services.adminService
+        let changeRequests = services.changeRequestService
+        let userId = currentUserId
         return NewConversationViewModel(
             messagesService: services.messagesService,
             searchUsers: { _ in try await adminService.allUsers() },
-            currentUserId: currentUserId
+            currentUserId: currentUserId,
+            // `#` in the topic: the user's own requests first, then everyone's.
+            searchRequests: { query in
+                var filter = ChangeRequestFilter(archive: false, limit: 20)
+                if let number = Int(query) { filter.id = String(number) } else { filter.description = query }
+                let all = (try? await changeRequests.listChangeRequests(filter: filter)) ?? []
+                let mine = all.filter { $0.requestedByUserId == userId || $0.assignedToUserId == userId }
+                return Array((mine + all.filter { request in !mine.contains { $0.id == request.id } }).prefix(8))
+            }
         )
     }
 
@@ -234,6 +307,7 @@ final class RequestsState: ObservableObject {
     /// ⌘R and pull-to-refresh: reloads whichever list `destination` shows.
     func refresh(_ destination: RequestsDestination) async {
         switch destination {
+        case .overview: await overview?.load()
         case .requests: await changeRequests?.load()
         case .projects: await projects?.load(forceRefresh: true)
         case .releases: await releases?.load()
