@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.46.0](https://github.com/bluefunda/cai-ios/compare/v2.45.0...v2.46.0) (2026-12-31)
+
+
+### Features
+
+* **chat:** mascot blinks while thinking, final face, saved List / Board, drop to attach ([882e146](https://github.com/bluefunda/cai-ios/commit/882e14613dcbbd7ce7fe5eced6dee4e4df0fc12f))
+* **chat:** usage warnings at 75% and 90% and a limit notice with its reset ([44d57ac](https://github.com/bluefunda/cai-ios/commit/44d57ac34550cbe04b5aacabc6aa1dab47f4c782))
+* **requests:** AI risk assessment panel on a request ([58564f4](https://github.com/bluefunda/cai-ios/commit/58564f482645ba7aa9e9f2dc7985d061e6f58a41))
+* **requests:** messages with direct, request and group chats ([47650b8](https://github.com/bluefunda/cai-ios/commit/47650b8c712bd72d66641c91b15565e1b33a79af))
+* **requests:** Overview dashboard and a project Overview tab ([03ed780](https://github.com/bluefunda/cai-ios/commit/03ed7805dff27c8492bcd444375944a0275dd44b))
+* **requests:** rail in the web's order with More and a profile menu ([b621b36](https://github.com/bluefunda/cai-ios/commit/b621b369ec134b2f692916b7461dbfcdc0519735))
+* **requests:** releases v2 with Ready, Scheduled, Released and Help ([09e3cac](https://github.com/bluefunda/cai-ios/commit/09e3cac8340edd5114490a0a4d92cca6e96889ed))
+* **requests:** request detail with Timeline, fields above the tabs and Ask AI menu ([485f6d8](https://github.com/bluefunda/cai-ios/commit/485f6d83a850d950d3a82a07d18f14658072a07d))
+* **requests:** Teams notification channels in Configurations ([5d55799](https://github.com/bluefunda/cai-ios/commit/5d557995598eadd072168a40d03e6cfbac7cd0b0))
+* **settings:** show the organization's plan and add Plan and members ([40d76de](https://github.com/bluefunda/cai-ios/commit/40d76de0347c9c3212acb3a3b42e8e591fbd67f5))
+* web parity for releases, overview, request detail, messages and more ([9da296e](https://github.com/bluefunda/cai-ios/commit/9da296e72b0c630ef6a2ed28565e4c76f5473517))
+
 ## [2.45.0](https://github.com/bluefunda/cai-ios/compare/v2.44.0...v2.45.0) (2026-12-23)
 
 
