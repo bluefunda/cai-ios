@@ -270,22 +270,3 @@ private final class BlinkClock {
     var time: TimeInterval = 0
 }
 
-/// Under a finished answer: the mascot with how the answer ended, for two seconds counted from
-/// when it first shows (after the answer finished typing), then it goes.
-struct FinalMoodRow: View {
-    let messageId: String
-    @ObservedObject private var store = FinalMoodStore.shared
-    @State private var expired = false
-
-    var body: some View {
-        if !expired, let mood = store.mood(for: messageId) {
-            MascotView(mood: mood, height: LiveRow.mascotHeight)
-                .transition(.opacity)
-                .task {
-                    try? await Task.sleep(nanoseconds: UInt64(FinalMoodStore.holdDuration * 1_000_000_000))
-                    withAnimation { expired = true }
-                }
-                .accessibilityHidden(true)
-        }
-    }
-}

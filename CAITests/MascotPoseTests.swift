@@ -31,18 +31,6 @@ final class MascotPoseTests: XCTestCase {
         XCTAssertEqual(MascotMotion.blinkScale(at: 3.8 + 1), 1, "every 3.8 seconds")
     }
 
-    @MainActor
-    func test_finalMood_isShownOnlyForAFreshAnswer() {
-        let store = FinalMoodStore()
-        let ended = Date()
-        store.record("happy", messageId: "m1", at: ended)
-        store.record("bogus", messageId: "m2", at: ended)
-        XCTAssertEqual(store.mood(for: "m1", now: ended.addingTimeInterval(5)), .happy)
-        XCTAssertNil(store.mood(for: "m1", now: ended.addingTimeInterval(61)), "a chat reopened later shows nothing")
-        XCTAssertNil(store.mood(for: "m2", now: ended))
-        XCTAssertEqual(FinalMoodStore.holdDuration, 2)
-    }
-
     func test_curious_hasOpenEyesWithDotsAndAnOhMouth() {
         let pose = MascotPose(.curious)
         XCTAssertEqual(pose.eyeL.pupilOpacity, 1)

@@ -376,33 +376,3 @@ enum MascotMotion {
         return coord(t, y1, y2)
     }
 }
-
-// MARK: - Final face
-
-/// How an answer ended (cai-llm-router's stream_end `mood`), shown under the finished answer
-/// for `holdDuration` once it has finished typing, as the web's FinalMood. Only a fresh answer
-/// (ended within a minute) shows it, so a chat reopened later shows nothing.
-@MainActor
-final class FinalMoodStore: ObservableObject {
-    static let shared = FinalMoodStore()
-    static let holdDuration: TimeInterval = 2
-    static let freshness: TimeInterval = 60
-
-    struct Entry: Equatable {
-        let mood: MascotMood
-        let endedAt: Date
-    }
-
-    @Published private(set) var entries: [String: Entry] = [:]
-
-    func record(_ mood: String?, messageId: String, at date: Date = Date()) {
-        guard let mood = MascotMood(mood) else { return }
-        entries[messageId] = Entry(mood: mood, endedAt: date)
-    }
-
-    /// The final face for a message, while its answer is fresh.
-    func mood(for messageId: String, now: Date = Date()) -> MascotMood? {
-        guard let entry = entries[messageId], now.timeIntervalSince(entry.endedAt) < Self.freshness else { return nil }
-        return entry.mood
-    }
-}
