@@ -29,12 +29,30 @@ struct WorkflowSection: View {
                 .font(RQFont.meta.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("requests.workflow.progress")
+            // Compact, as the web's CR 131: a dot per step, the current step with Approve /
+            // Reject, and the next step as one grey line.
+            HStack(spacing: 6) {
+                ForEach(workflow.steps) { step in
+                    Circle()
+                        .fill(dotColor(step, isCurrent: step == workflow.currentStep))
+                        .frame(width: 8, height: 8)
+                        .accessibilityLabel("\(step.title): \(step.stateLabel)")
+                }
+            }
+            .accessibilityElement(children: .combine)
             let steps = workflow.visibleSteps
-            if !steps.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(steps) { step in
-                        stepRow(step)
-                        if step.id != steps.last?.id { BFHairline() }
+            if let current = steps.first {
+                VStack(alignment: .leading, spacing: 0) {
+                    stepRow(current)
+                    if steps.count > 1 {
+                        BFHairline()
+                        Text("Next: \(steps[1].title)")
+                            .font(RQFont.meta)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .padding(.horizontal, BFSpacing._3)
+                            .padding(.vertical, BFSpacing._2)
+                            .accessibilityIdentifier("requests.workflow.next")
                     }
                 }
                 .background(BFColor.surfaceRaised, in: RoundedRectangle(cornerRadius: BFRadius.xl2, style: .continuous))
@@ -131,6 +149,14 @@ struct WorkflowSection: View {
         }
         .padding(BFSpacing._3)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func dotColor(_ step: RQWorkflowStep, isCurrent: Bool) -> Color {
+        switch step.state {
+        case "approved", "satisfied", "merged", "skipped": return BFColor.success
+        case "rejected", "failed": return BFColor.happyRed
+        default: return isCurrent ? BFColor.secondaryAdaptive : BFColor.neutral400.opacity(0.5)
+        }
     }
 
     /// Who can decide a step, for someone who can't: its stage owner alone when it has
