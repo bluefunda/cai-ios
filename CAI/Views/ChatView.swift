@@ -171,6 +171,14 @@ struct ChatView: View {
                     chatManager.isSwitchingConversation = false
                 }
             inputArea
+                // iPad and Mac: drop a file onto the composer to attach it.
+                .dropDestination(for: URL.self) { urls, _ in
+                    guard BFFeatureFlags.fileUploadEnabled, let url = urls.first(where: \.isFileURL) else { return false }
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    handleFileImport(url)
+                    return true
+                }
                 .frame(maxWidth: maxChatWidth)
                 .frame(maxWidth: .infinity)
         }
@@ -788,6 +796,8 @@ struct MessageView: View {
     /// "Create change request…" on an answer, when the Requests space is available (P8).
     @Environment(\.requestBridge) private var requestBridge
     @State private var didCopy = false
+    /// Whether the answer is still typing out; the final face shows once it's done.
+    @State private var isRevealing = false
     /// Mac: the prompt's Copy button shows while the pointer is over the prompt.
     @State private var isHoveringPrompt = false
 
@@ -959,7 +969,10 @@ struct MessageView: View {
                     message: message,
                     isStreaming: isThisMessageStreaming,
                     wasStopped: wasStopped,
-                    onRevealingChanged: onRevealingChanged
+                    onRevealingChanged: { revealing in
+                        isRevealing = revealing
+                        onRevealingChanged(revealing)
+                    }
                 )
                 // Plain text on the page, no card (like claude.ai and ChatGPT): only the user's
                 // prompt sits in a bubble. Lines up with the thinking row above.
@@ -972,6 +985,10 @@ struct MessageView: View {
                 } preview: {
                     MessageMenuPreview(text: message.content)
                 }
+            }
+
+            if !isThisMessageStreaming, !isRevealing, !wasStopped {
+                FinalMoodRow(messageId: message.id)
             }
 
             if let fileMetadata = message.fileMetadata, !fileMetadata.isEmpty {

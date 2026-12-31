@@ -23,12 +23,16 @@ struct UserProfile: Decodable {
     let teamName: String?
     let notification: Bool?
     var profileImage: String? = nil
+    /// The List / Board choice for request lists (`preferences.viewMode`: "list" or "board").
+    var viewMode: String? = nil
 }
 
 extension UserProfile {
     private enum CodingKeys: String, CodingKey {
-        case id, name, email, department, role, teamName, notification, profileImage
+        case id, name, email, department, role, teamName, notification, profileImage, preferences
     }
+
+    private struct Preferences: Decodable { let viewMode: String? }
 
     /// Lenient per field: the server sends `teamName` as a list (["Tech"]) for users
     /// in several teams, and one unexpected field must not fail the whole profile
@@ -49,6 +53,7 @@ extension UserProfile {
         }
         notification = c.lenient(.notification)
         profileImage = c.lenient(.profileImage)
+        viewMode = ((try? c.decodeIfPresent(Preferences.self, forKey: .preferences)) ?? nil)?.viewMode
     }
 }
 
@@ -65,6 +70,8 @@ struct UpdateUserRequest: Encodable {
     var notification: Bool? = nil
     /// The uploaded picture's URL, or "" to remove it.
     var profileImage: String? = nil
+    /// Display preferences; the backend merges them into what's stored (trm-backend-go #335).
+    var preferences: [String: String]? = nil
 }
 
 // MARK: - Change Request

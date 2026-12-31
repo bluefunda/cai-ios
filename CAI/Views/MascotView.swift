@@ -10,6 +10,12 @@ import SwiftUI
 /// Drawn in one `Canvas` from the design's viewBox (1120×760 units, origin at the body's centre);
 /// poses and timing live in `MascotPose` / `MascotMotion`.
 struct MascotView: View {
+    /// The clock the blink follows, set as each frame draws.
+    private var blinkTime: TimeInterval {
+        get { blinkClock.time }
+        nonmutating set { blinkClock.time = newValue }
+    }
+    private let blinkClock = BlinkClock()
     let mood: MascotMood?
     var height: CGFloat = 32
 
@@ -83,6 +89,7 @@ struct MascotView: View {
     private static let paleFill = Color(red: 0xF4 / 255, green: 0xF6 / 255, blue: 0xFE / 255)
 
     private func draw(in canvas: inout GraphicsContext, at date: Date) {
+        blinkTime = date.timeIntervalSinceReferenceDate
         let pose = pose(at: date)
         let unit = height / 760
         let motion = reduceMotion ? 0 : MascotMotion.scale(forHeight: height)
@@ -120,7 +127,11 @@ struct MascotView: View {
             let ring = part == .ringL ? pose.ringL : pose.ringR
             context.stroke(Self.circle(ring.center, ring.radius), with: .color(.white), lineWidth: 9)
         case .eyeL, .eyeR:
-            Self.draw(part == .eyeL ? pose.eyeL : pose.eyeR, in: &context)
+            var eye = part == .eyeL ? pose.eyeL : pose.eyeR
+            if target == .thinking, !isMorphing, !reduceMotion {
+                eye.pupil.height *= MascotMotion.blinkScale(at: blinkTime)
+            }
+            Self.draw(eye, in: &context)
         case .browL, .browR:
             Self.draw(part == .browL ? pose.browL : pose.browR, opacity: 1, in: &context)
         case .mouth:
@@ -252,4 +263,29 @@ struct MascotView: View {
         MascotView(mood: nil, height: 48)
     }
     .padding(40)
+}
+
+/// Holds the current frame's time for the blink without triggering a redraw.
+private final class BlinkClock {
+    var time: TimeInterval = 0
+}
+
+/// Under a finished answer: the mascot with how the answer ended, for two seconds counted from
+/// when it first shows (after the answer finished typing), then it goes.
+struct FinalMoodRow: View {
+    let messageId: String
+    @ObservedObject private var store = FinalMoodStore.shared
+    @State private var expired = false
+
+    var body: some View {
+        if !expired, let mood = store.mood(for: messageId) {
+            MascotView(mood: mood, height: LiveRow.mascotHeight)
+                .transition(.opacity)
+                .task {
+                    try? await Task.sleep(nanoseconds: UInt64(FinalMoodStore.holdDuration * 1_000_000_000))
+                    withAnimation { expired = true }
+                }
+                .accessibilityHidden(true)
+        }
+    }
 }

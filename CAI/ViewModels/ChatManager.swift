@@ -701,7 +701,8 @@ final class ChatManager: ObservableObject {
                         )
                         updateLastMessage(interimMessage, in: conversation.id)
 
-                    case .streamEnd(_, let full, _, _):
+                    case .streamEnd(_, let full, _, let mood):
+                        FinalMoodStore.shared.record(mood, messageId: assistantId)
                         if !full.isEmpty {
                             finalContent = full
                         }

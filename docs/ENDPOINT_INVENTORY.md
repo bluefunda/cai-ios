@@ -169,6 +169,13 @@ services under `CAI/Requests/Services`.
 | POST | `/rest/trm/v1/release/hide` | `{changeRequestIds}` | Out of Releases → `{hidden, skipped}` |
 | POST | `/rest/trm/v1/release/unhide` | `{changeRequestIds}` | Back to Ready → `{unhidden, skipped}` |
 
+### Profile preferences
+
+| Method | Path | Body / Query | Description |
+|--------|------|--------------|-------------|
+| GET | `/rest/trm/v1/user` | `id` | The profile, with `preferences.viewMode` ("list" or "board") |
+| PUT | `/rest/trm/v1/update-user` | `userId` (query), `{updatedBy, preferences: {viewMode}}` | Saves the List / Board choice; the backend merges preferences |
+
 ### AI risk assessment
 
 | Method | Path | Body | Description |
